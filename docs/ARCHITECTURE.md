@@ -1,51 +1,65 @@
-# Architecture — proposed Phase 2 design
+# Architecture — revised Phase 2 proposal
 
-**Implemented:** three service startups and two health endpoints. **Proposed:** every flow below. No vault storage or crypto is implemented.
+**Implemented:** frontend startup and two health endpoints. **Proposed only:** all account, vault, database, and cryptographic flows below. [Cryptography](CRYPTOGRAPHY.md) is the normative byte-format definition.
 
 ```mermaid
 flowchart LR
-    U[User: password and recovery phrase] --> B[Browser: React, keys, encryption, verification]
-    B -->|HTTPS: authentication, public keys, encrypted bundles and records| V[Express vault API]
-    V --> P[(Managed PostgreSQL)]
-    B -->|Synthetic/anonymized motion features only| A[FastAPI experiment engine]
-    C[Optional camera] -->|Explicit permission, local processing| B
+  U[User: account password and BIP-39 phrase] --> B[Browser: key generation, unlock, encrypt, sign]
+  B -->|HTTPS: credentials, public keys, ciphertext| V[Express API]
+  V --> P[(Managed PostgreSQL)]
+  V --> M[Email verification delivery]
+  B -->|Synthetic/anonymized motion features only| A[FastAPI experiment engine]
+  C[Optional camera] -->|Local processing after permission| B
 ```
 
-## Trust boundaries and service dependencies
+## States and trust boundaries
 
-The browser is the cryptographic endpoint. It generates the recovery phrase, ML-KEM and ML-DSA keypairs; it encrypts, signs, verifies, decapsulates, and decrypts. It keeps plaintext and raw private keys in tab memory only while unlocked. The Express API handles password authentication, cookie sessions, request validation, record ownership, revision checks, and opaque storage. It must never receive the phrase, raw private keys, raw PIN, or plaintext records. The AI engine is independent of vault storage and accepts only synthetic or anonymized experiment features; it never gets raw footage or actual PINs.
+`pending` means registered but email unverified. `verified` means the email token was consumed, but no key set exists. `key-setup-complete` means the verified account has one immutable public-key set and one encrypted private-key bundle, inserted together. Only `verified` may register keys; only `key-setup-complete` may use vault-record routes. All transitions occur server-side in database transactions; a session does not bypass state checks. An abandoned setup remains `verified` and must restart with newly generated recovery entropy and keys.
 
-The account password is a **server authentication credential**. The recovery phrase is a **client-only cryptographic unlock secret**. A valid server session does not imply vault unlock. ML-KEM is used per record to establish an AES key; ML-DSA signs each record envelope; SHA3-256 fingerprints public keys. [Crypto details](CRYPTOGRAPHY.md) define the workflow.
+```mermaid
+stateDiagram-v2
+  [*] --> pending: Register
+  pending --> verified: Confirm email token
+  verified --> key_setup_complete: Register key set + encrypted bundle
+  key_setup_complete --> key_setup_complete: Login, lock, unlock, logout
+```
+
+The account password is a **server authentication credential**. The 24-word BIP-39 phrase is a **browser-only vault unlock secret** encoding 32 random bytes. Password login starts a server session but does not unlock keys. The browser locally checks the recovery phrase and private-key bundle, handles plaintext and raw keys in tab memory, and signs/encrypts records. The Express API validates requests, email tokens, sessions, ownership, versions, revisions, and signatures, and stores opaque ciphertext. It never receives the phrase, raw private keys, actual PIN, or record plaintext. The AI engine has no vault database access and receives no raw video or PIN.
 
 ```mermaid
 sequenceDiagram
-    participant Browser
-    participant API
-    participant DB
-    Browser->>Browser: Generate keys and recovery phrase; encrypt private-key bundle
-    Browser->>API: Register password and encrypted key material
-    API->>DB: Store password verifier, public keys, encrypted bundle
-    Browser->>Browser: Encapsulate, derive AES key, encrypt and sign record
-    Browser->>API: Upload opaque signed envelope with session cookie
-    API->>DB: Authorize and store envelope
-    Browser->>API: Retrieve owned envelope
-    API-->>Browser: Ciphertext, KEM ciphertext, nonce, salt, signature
-    Browser->>Browser: Verify, decapsulate, derive, decrypt
+  participant Browser
+  participant API
+  participant DB
+  Browser->>API: Register email + password
+  API->>DB: Create pending account, password verifier, email token hash
+  API-->>Browser: Pending status
+  Browser->>API: Follow email verification link
+  API->>DB: Mark verified; consume token
+  Browser->>Browser: Generate keys + 24 words; confirm phrase; wrap private keys
+  Browser->>API: Register public keys + encrypted bundle
+  API->>DB: Atomically store key set/bundle; mark key-setup-complete
+  Browser->>Browser: Display locally calculated fingerprint
+  Browser->>Browser: ML-KEM encapsulate; HKDF; AES-GCM; ML-DSA sign
+  Browser->>API: Store signed encrypted record
+  API->>DB: Check session, state, owner, revision, signature
+  Browser->>API: Retrieve owned envelope
+  API-->>Browser: Ciphertext, KEM ciphertext, nonce, salt, signature
+  Browser->>Browser: Verify, decapsulate, derive, decrypt
 ```
 
 ## Persistence and deployment
 
-Recommend **managed PostgreSQL** for the deployed MVP: one durable database shared by deployments, transactions for registration and revision updates, and simple SQL constraints. Use a small migration set and a Node PostgreSQL driver; avoid a large ORM. SQLite is reasonable only for a single instance with a durable volume, which common hackathon hosting may not provide. PostgreSQL credentials stay on the backend. Browser and API should be same-site behind HTTPS if possible; otherwise configure exact CORS origins and credential handling. Set Secure, HttpOnly, SameSite session cookies and CSRF protection. Do not serve the vault from untrusted third-party scripts.
+Recommend **managed PostgreSQL** for a durable hackathon deployment. Use SQL migrations and a small Node driver. SQLite is suitable only with a single server instance and durable volume. Keep database and email-provider credentials on the backend. Prefer same-site HTTPS for browser/API; otherwise configure exact credentialed CORS origins. Use Secure, HttpOnly, SameSite cookies, CSRF protection, strict Origin checks, short-lived email tokens, rate limits, and minimal logs. Email verification demonstrates address control at verification time; it does not authenticate a cryptographic public key.
 
-## Minimum database model
+| Entity                      | Minimum fields / relationship                                                                                             | Constraints and sensitivity                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `users`                     | `id` UUID PK, `email_normalized`, `password_hash`, `state` enum (`pending`, `verified`, `key-setup-complete`), timestamps | Unique email; Argon2id verifier sensitive; state transition enforced; no phrase                                         |
+| `email_verification_tokens` | `id` UUID PK, `user_id` FK, `token_hash`, `expires_at`, `consumed_at`                                                     | Random one-time token; hash at rest; short expiry; rate-limit resend; no token in logs                                  |
+| `sessions`                  | `id` UUID PK, `user_id` FK, `token_hash`, `expires_at`, `revoked_at`, `created_at`                                        | Unique token hash; no raw cookie token in DB                                                                            |
+| `public_keys`               | `id` (client key-set UUID) PK, `user_id` FK, `kem_public_key`, `dsa_public_key`, `fingerprint_sha3_256`, `created_at`     | Exactly one immutable key set per user in MVP; validate algorithm/length/fingerprint; public but substitution-sensitive |
+| `private_key_envelopes`     | `user_id` PK/FK, `key_set_id` FK, `schema_version`, `salt`, `nonce`, `ciphertext_and_tag`, `updated_at`                   | Exactly one per key set; AES-GCM-wrapped raw keys; no server decrypt path                                               |
+| `vault_records`             | `id` (client UUID) PK, `user_id` FK, `key_set_id` FK, `revision`, v1 envelope fields, timestamps                          | Index `(user_id,id)`; bounded binary lengths; title/type encrypted; signed deterministic CBOR fields                    |
+| Cryptographic metadata      | `schema_version`, algorithm IDs, fingerprint, nonce/salt lengths in key and record rows                                   | No separate table in MVP; version 1 fixes algorithms; unknown version rejected                                          |
 
-| Entity                  | Fields and relationships                                                                                                                                                | Constraints and sensitive data                                                                                                     |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `users`                 | `id` UUID PK, `email_normalized`, `password_hash`, `created_at`, `disabled_at`                                                                                          | Unique normalized email; Argon2id verifier is sensitive; never store recovery phrase                                               |
-| `sessions`              | `id` UUID PK, `user_id` FK, `token_hash`, `created_at`, `expires_at`, `revoked_at`                                                                                      | Unique token hash; cookie contains random token; delete expired rows; store no plaintext token                                     |
-| `public_keys`           | `id` UUID PK, `user_id` FK, `kem_algorithm`, `kem_public_key`, `dsa_algorithm`, `dsa_public_key`, `fingerprint_sha3_256`, `created_at`                                  | One active set per user in MVP; validate exact lengths/algorithms; immutable after registration; public but substitution-sensitive |
-| `private_key_envelopes` | `user_id` PK/FK, `key_set_id` FK, `schema_version`, `kdf_salt`, `nonce`, `ciphertext`, `updated_at`                                                                     | One per user; ciphertext includes both raw private keys and their public keys; no server decrypt path; length limits               |
-| `vault_records`         | `id` UUID PK, `user_id` FK, `key_set_id` FK, `revision`, `kem_ciphertext`, `kdf_salt`, `nonce`, `ciphertext`, `signature`, `schema_version`, `created_at`, `updated_at` | Composite ownership lookup `(user_id,id)`; unique ID; revision > 0; cap payload size; title and type encrypted                     |
-| `crypto_metadata`       | No separate table for MVP                                                                                                                                               | Version, algorithms, fingerprint, and AAD fields belong in key and record rows; avoid redundant state                              |
-
-Use `ON DELETE CASCADE` for account-owned rows. Store binary fields as `bytea` and encode as base64url at the JSON boundary. Timestamps and counts leak usage patterns. Revisions prevent accidental overwrites; they do not defeat a malicious database rollback.
+Binary fields are PostgreSQL `bytea` and unpadded base64url in transport JSON. `ON DELETE CASCADE` applies to account-owned rows. Server timestamps, record counts, ciphertext sizes, and access timing still leak information. ML-DSA signatures and AES-GCM do not prevent server deletion or replay of older valid records. Password reset and private-key rotation are outside MVP; password reset cannot restore vault keys.
