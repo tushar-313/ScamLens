@@ -11,5 +11,6 @@ __pycache__/
 coverage/
 playwright-report/
 test-results/
+.dev-mail/
 *.log
 *.tsbuildinfo

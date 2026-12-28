@@ -1,11 +1,29 @@
 import { config } from "dotenv";
-import { app } from "./app.js";
+import { Pool } from "pg";
+import { createApp } from "./app.js";
+import { createMailProvider } from "./auth/mail.js";
+import { getDummyVerifier } from "./auth/password.js";
+import { AuthRepository } from "./auth/repository.js";
+import { AuthService } from "./auth/service.js";
+import { readConfig } from "./config/env.js";
+import { runMigrations } from "./db/migrations.js";
 
 config({ path: new URL("../.env", import.meta.url) });
-const port = Number(process.env.PORT ?? 3001);
-if (!Number.isInteger(port) || port < 1 || port > 65535)
-  throw new Error("PORT must be an integer from 1 to 65535");
-const host = process.env.HOST ?? "127.0.0.1";
-app.listen(port, host, () =>
-  console.info(`Backend listening on http://${host}:${port}`),
-);
+const settings = readConfig();
+const pool = new Pool({ connectionString: settings.DATABASE_URL });
+
+try {
+  await runMigrations(pool);
+  await getDummyVerifier();
+  const repository = new AuthRepository(pool);
+  const service = new AuthService(repository, createMailProvider(settings));
+  const app = createApp(settings, repository, service);
+  app.listen(settings.PORT, settings.HOST, () =>
+    console.info(`Backend listening on ${settings.HOST}:${settings.PORT}`),
+  );
+} catch {
+  // Connection and provider errors can contain credentials; keep startup output generic.
+  console.error("Backend startup failed");
+  await pool.end();
+  process.exitCode = 1;
+}
