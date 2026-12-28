@@ -91,6 +91,20 @@ test("BIP-39 official zero-entropy 256-bit vector and confirmation", () => {
     ]),
     false,
   );
+  assert.equal(
+    confirmRecoveryWords(phrase, [
+      { index: 0, word: "abandon" },
+      { index: 24, word: "art" },
+    ]),
+    false,
+  );
+  assert.equal(
+    confirmRecoveryWords(`${Array(24).fill("abandon").join(" ")}`, [
+      { index: 0, word: "abandon" },
+      { index: 23, word: "abandon" },
+    ]),
+    false,
+  );
   assert.throws(() =>
     decodeRecoveryPhrase(`${Array(24).fill("abandon").join(" ")}`),
   );

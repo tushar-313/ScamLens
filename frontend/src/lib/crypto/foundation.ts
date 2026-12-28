@@ -202,25 +202,30 @@ export function confirmRecoveryWords(
   mnemonic: string,
   answers: ReadonlyArray<{ index: number; word: string }>,
 ): boolean {
+  let entropy: Uint8Array;
   try {
-    decodeRecoveryPhrase(mnemonic);
+    entropy = decodeRecoveryPhrase(mnemonic);
   } catch {
     return false;
   }
-  const words = mnemonic.split(" ");
-  if (
-    words.length !== 24 ||
-    answers.length < 2 ||
-    new Set(answers.map((a) => a.index)).size !== answers.length
-  )
-    return false;
-  return answers.every(
-    ({ index, word }) =>
-      Number.isInteger(index) &&
-      index >= 0 &&
-      index < 24 &&
-      words[index] === word,
-  );
+  try {
+    const words = mnemonic.split(" ");
+    if (
+      words.length !== 24 ||
+      answers.length < 2 ||
+      new Set(answers.map((a) => a.index)).size !== answers.length
+    )
+      return false;
+    return answers.every(
+      ({ index, word }) =>
+        Number.isInteger(index) &&
+        index >= 0 &&
+        index < 24 &&
+        words[index] === word,
+    );
+  } finally {
+    entropy.fill(0);
+  }
 }
 export async function sealRecord(
   header: Header,
