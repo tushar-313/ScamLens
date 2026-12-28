@@ -1,6 +1,6 @@
 # Architecture — revised Phase 2 proposal
 
-**Implemented:** frontend startup and two health endpoints. **Proposed only:** all account, vault, database, and cryptographic flows below. [Cryptography](CRYPTOGRAPHY.md) is the normative byte-format definition.
+**Implemented:** frontend startup, two health endpoints, and isolated browser cryptographic foundation. **Proposed only:** all account, vault, and database flows below. [Cryptography](CRYPTOGRAPHY.md) is the normative byte-format definition.
 
 ```mermaid
 flowchart LR
@@ -63,3 +63,5 @@ Recommend **managed PostgreSQL** for a durable hackathon deployment. Use SQL mig
 | Cryptographic metadata      | `schema_version`, algorithm IDs, fingerprint, nonce/salt lengths in key and record rows                                   | No separate table in MVP; version 1 fixes algorithms; unknown version rejected                                          |
 
 Binary fields are PostgreSQL `bytea` and unpadded base64url in transport JSON. `ON DELETE CASCADE` applies to account-owned rows. Server timestamps, record counts, ciphertext sizes, and access timing still leak information. ML-DSA signatures and AES-GCM do not prevent server deletion or replay of older valid records. Password reset and private-key rotation are outside MVP; password reset cannot restore vault keys.
+
+The browser foundation now uses pinned noble/scure packages and `@levischuck/tiny-cbor` for the v1 fixed-array subset. Fingerprint export is planned as an offline printable/downloadable card; new-device comparison is a UI step after local phrase unlock. Neither UI nor server key-registration flow exists yet.

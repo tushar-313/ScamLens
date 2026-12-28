@@ -1,6 +1,6 @@
 # Threat model — revised Phase 2 proposal
 
-**Status:** design only. The current scaffold offers no implemented vault protection. [Cryptography](CRYPTOGRAPHY.md) defines the v1 byte format; [API specification](API_SPECIFICATION.md) defines account-state enforcement.
+**Status:** isolated browser cryptographic primitives are implemented and tested, but no authenticated or persistent vault exists. [Cryptography](CRYPTOGRAPHY.md) defines the v1 byte format; [API specification](API_SPECIFICATION.md) defines account-state enforcement.
 
 ## Assets and boundaries
 
@@ -25,3 +25,5 @@ The user saves the BIP-39 phrase outside the service and confirms it before key 
 ML-DSA and AES-GCM detect modification, not deletion or replay of an older valid signed envelope. Revision compare-and-swap addresses concurrent updates but not malicious rollback without a trusted external checkpoint. Public keys, fingerprint, record IDs, timestamps, sizes, counts, and access patterns remain visible. A malicious backend can alter the frontend code delivered on the next page load and steal an entered phrase; browser-side encryption does not eliminate this threat. No claim of complete zero knowledge or whole-application quantum safety is made.
 
 Password reset is deliberately absent from MVP. Any future reset would need its own identity verification design and still could not recover cryptographic keys without the phrase or another unlocked device. Private-key compromise rotation, malicious-client resistance, endpoint malware, guaranteed memory erasure, and multi-device conflict resolution are outside the MVP. The AI service must not receive actual PINs or raw video; inference improvements require measured evidence.
+
+The planned fingerprint card is exported and retained independently by the user. Comparison on a new device can detect key substitution only if the original card came from a trusted setup and remains unaltered; it does not defeat malicious JavaScript served during registration or unlock.
