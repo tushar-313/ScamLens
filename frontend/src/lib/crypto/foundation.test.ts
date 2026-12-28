@@ -9,6 +9,7 @@ import {
   decodeEnvelope,
   encodeCanonical,
   encodeEnvelope,
+  encodePrivateBundle,
   encodeHeader,
   encodePhraseRotation,
   encodeRecordAAD,
@@ -16,6 +17,9 @@ import {
   encodeSignatureInput,
   encodeWrapAAD,
   encodeWrapInfo,
+  MAX_ENVELOPE_BYTES,
+  MAX_RECORD_CIPHERTEXT_BYTES,
+  MAX_RECORD_PLAINTEXT_BYTES,
   publicFingerprint,
   type Header,
 } from "./format";
@@ -26,6 +30,7 @@ import {
   encapsulate,
   generateKeyBundle,
   generateRecoveryPhrase,
+  hkdfKey,
   openRecord,
   sealRecord,
   signPhraseRotation,
@@ -33,6 +38,7 @@ import {
   verifyPhraseRotation,
   verifyRecord,
   wrapKeyBundle,
+  validateKeyBundle,
 } from "./foundation";
 
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString("hex");
@@ -55,6 +61,7 @@ test("RFC 8949 encoding examples and strict decoding", () => {
   assert.throws(() => decodeCanonical(Uint8Array.from([1, 2]))); // trailing data
   assert.throws(() => decodeCanonical(Uint8Array.from([0xa0]))); // map outside v1 subset
   assert.throws(() => decodeCanonical(Uint8Array.from([0xf6]))); // null outside v1 subset
+  assert.throws(() => decodeCanonical(new Uint8Array(MAX_ENVELOPE_BYTES + 1)));
 });
 
 test("BIP-39 official zero-entropy 256-bit vector and confirmation", () => {
@@ -88,6 +95,12 @@ test("BIP-39 official zero-entropy 256-bit vector and confirmation", () => {
     decodeRecoveryPhrase(`${Array(24).fill("abandon").join(" ")}`),
   );
   assert.throws(() => decodeRecoveryPhrase("abandon art"));
+  assert.throws(
+    () =>
+      decodeRecoveryPhrase(`${Array(23).fill("abandon").join(" ")} secretword`),
+    (error: unknown) =>
+      error instanceof Error && error.message === "Invalid recovery phrase",
+  );
   const generated = generateRecoveryPhrase();
   assert.equal(generated.mnemonic.split(" ").length, 24);
   assert.deepEqual(decodeRecoveryPhrase(generated.mnemonic), generated.entropy);
@@ -142,6 +155,15 @@ test("ML-KEM, record seal/open, signature and GCM tamper checks", async () => {
   };
   const plaintext = text.encode("test secret, never sent to API");
   const envelope = await sealRecord(header, plaintext, bundle);
+  await assert.rejects(
+    sealRecord(header, new Uint8Array(MAX_RECORD_PLAINTEXT_BYTES + 1), bundle),
+  );
+  assert.throws(() =>
+    encodeEnvelope({
+      ...envelope,
+      ciphertextAndTag: new Uint8Array(MAX_RECORD_CIPHERTEXT_BYTES + 1),
+    }),
+  );
   assert.equal(verifyRecord(envelope, bundle.dsaPublicKey), true);
   assert.deepEqual(
     await openRecord(decodeEnvelope(encodeEnvelope(envelope)), bundle),
@@ -245,6 +267,84 @@ test("key wrap, phrase unlock, public-key comparison and signed rotation", async
   assert.throws(() =>
     encodePhraseRotation(userId, envelope, "not-a-timestamp"),
   );
+  const mutations = [
+    [id(9), envelope, at],
+    [userId, { ...envelope, keySetId: id(9) }, at],
+    [userId, { ...envelope, fingerprint: new Uint8Array(32).fill(9) }, at],
+    [userId, { ...envelope, salt: new Uint8Array(32).fill(9) }, at],
+    [userId, { ...envelope, nonce: new Uint8Array(12).fill(9) }, at],
+    [
+      userId,
+      {
+        ...envelope,
+        ciphertextAndTag: new Uint8Array(envelope.ciphertextAndTag).fill(9),
+      },
+      at,
+    ],
+    [userId, envelope, "2026-12-28T12:34:57.000Z"],
+  ] as const;
+  for (const [uid, changed, timestamp] of mutations)
+    assert.equal(
+      verifyPhraseRotation(uid, changed, timestamp, sig, bundle.dsaPublicKey),
+      false,
+    );
+  assert.throws(() =>
+    encodePhraseRotation(userId, { ...envelope, schemaVersion: 2 as 1 }, at),
+  );
+  assert.throws(() =>
+    encodePhraseRotation(
+      userId,
+      { ...envelope, ciphertextAndTag: new Uint8Array(12 * 1024 + 1) },
+      at,
+    ),
+  );
+});
+
+test("corrupted ML-KEM private key fails local bundle validation and unlock", async () => {
+  const bundle = generateKeyBundle();
+  const damaged = {
+    ...bundle,
+    kemSecretKey: new Uint8Array(bundle.kemSecretKey),
+  };
+  damaged.kemSecretKey[0] ^= 1;
+  assert.throws(() => validateKeyBundle(damaged));
+  const phrase = generateRecoveryPhrase();
+  await assert.rejects(wrapKeyBundle(id(1), id(2), phrase.entropy, damaged));
+  // Construct a validly authenticated test-only envelope carrying a damaged key.
+  const validEnvelope = await wrapKeyBundle(
+    id(1),
+    id(2),
+    phrase.entropy,
+    bundle,
+  );
+  const key = await hkdfKey(
+    phrase.entropy,
+    validEnvelope.salt,
+    encodeWrapInfo(id(1), id(2)),
+  );
+  const ciphertextAndTag = new Uint8Array(
+    await crypto.subtle.encrypt(
+      {
+        name: "AES-GCM",
+        iv: new Uint8Array(validEnvelope.nonce),
+        additionalData: new Uint8Array(
+          encodeWrapAAD(id(1), id(2), validEnvelope.fingerprint),
+        ),
+        tagLength: 128,
+      },
+      key,
+      new Uint8Array(encodePrivateBundle(damaged)),
+    ),
+  );
+  await assert.rejects(
+    unwrapKeyBundle(
+      id(1),
+      phrase.mnemonic,
+      { ...validEnvelope, ciphertextAndTag },
+      bundle.kemPublicKey,
+      bundle.dsaPublicKey,
+    ),
+  );
 });
 
 test("official RFC 5869 HKDF-SHA-256 test case 1 in Web Crypto", async () => {
@@ -265,6 +365,25 @@ test("official RFC 5869 HKDF-SHA-256 test case 1 in Web Crypto", async () => {
     hex(result),
     "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865",
   );
+  const productionKey = await hkdfKey(ikm, salt, info);
+  const expectedKey = await crypto.subtle.importKey(
+    "raw",
+    result.slice(0, 32),
+    { name: "AES-GCM" },
+    false,
+    ["encrypt"],
+  );
+  const params = {
+    name: "AES-GCM",
+    iv: new Uint8Array(12),
+    additionalData: new Uint8Array([1]),
+    tagLength: 128,
+  };
+  const message = new Uint8Array([2, 3, 4]);
+  assert.deepEqual(
+    new Uint8Array(await crypto.subtle.encrypt(params, productionKey, message)),
+    new Uint8Array(await crypto.subtle.encrypt(params, expectedKey, message)),
+  );
 });
 
 test("noble deterministic seed APIs are present for future official FIPS vectors", () => {
@@ -284,4 +403,59 @@ test("NIST ACVP ML-KEM-768 and ML-DSA-65 key generation vectors", async () => {
   const dsaKeys = ml_dsa65.keygen(Buffer.from(dsa.default.seed, "hex"));
   assert.equal(hex(dsaKeys.publicKey).toUpperCase(), dsa.default.pk);
   assert.equal(hex(dsaKeys.secretKey).toUpperCase(), dsa.default.sk);
+});
+
+// Independent Python cryptography/OpenSSL + cbor2 output, with provenance in fixture.
+test("independent complete v1 envelope bytes and decryption", async () => {
+  const fixture = (await import("./vectors/v1-independent.json")).default;
+  const bytes = new Uint8Array(Buffer.from(fixture.envelopeHex, "hex"));
+  const envelope = decodeEnvelope(bytes);
+  assert.equal(hex(encodeEnvelope(envelope)), fixture.envelopeHex);
+  assert.equal(hex(encodeRecordInfo(envelope.header)), fixture.recordInfoHex);
+  assert.equal(hex(encodeRecordAAD(envelope.header)), fixture.recordAadHex);
+  assert.equal(hex(encodeSignatureInput(envelope)), fixture.signatureInputHex);
+  assert.equal(hex(envelope.header.fingerprint), fixture.fingerprintHex);
+  const bundle = {
+    kemSecretKey: Buffer.from(fixture.kemSecretKeyHex, "hex"),
+    dsaSecretKey: Buffer.from(fixture.dsaSecretKeyHex, "hex"),
+    kemPublicKey: Buffer.from(fixture.kemPublicKeyHex, "hex"),
+    dsaPublicKey: Buffer.from(fixture.dsaPublicKeyHex, "hex"),
+  };
+  assert.equal(verifyRecord(envelope, bundle.dsaPublicKey), true);
+  assert.equal(hex(await openRecord(envelope, bundle)), fixture.plaintextHex);
+});
+
+test("NIST ACVP ML-KEM-768 deterministic encapsulation case", async () => {
+  const fixture = (await import("./vectors/ML-KEM-encapDecap-FIPS203.json"))
+    .default;
+  const result = ml_kem768.encapsulate(
+    Buffer.from(fixture.ek, "hex"),
+    Buffer.from(fixture.m, "hex"),
+  );
+  assert.equal(hex(result.cipherText).toUpperCase(), fixture.c);
+  assert.equal(hex(result.sharedSecret).toUpperCase(), fixture.k);
+  result.sharedSecret.fill(0);
+});
+
+test("NIST ACVP ML-DSA-65 deterministic signature case", async () => {
+  const fixture = (await import("./vectors/ML-DSA-sigGen-FIPS204.json"))
+    .default;
+  const message = Buffer.from(fixture.message, "hex");
+  const context = Buffer.from(fixture.context, "hex");
+  const secretKey = Buffer.from(fixture.sk, "hex");
+  const signature = ml_dsa65.sign(message, secretKey, {
+    context,
+    extraEntropy: false,
+  });
+  assert.equal(hex(signature).toUpperCase(), fixture.signature);
+  const publicKey = ml_dsa65.getPublicKey(secretKey);
+  assert.equal(
+    ml_dsa65.verify(signature, message, publicKey, { context }),
+    true,
+  );
+  message[0] ^= 1;
+  assert.equal(
+    ml_dsa65.verify(signature, message, publicKey, { context }),
+    false,
+  );
 });

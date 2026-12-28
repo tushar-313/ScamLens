@@ -1,5 +1,6 @@
 import { ml_kem768 } from "@noble/post-quantum/ml-kem.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
+import { equalBytes } from "@noble/post-quantum/utils.js";
 import { entropyToMnemonic, mnemonicToEntropy } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
 import {
@@ -13,6 +14,8 @@ import {
   encodeWrapInfo,
   publicFingerprint,
   requireBytes,
+  MAX_RECORD_PLAINTEXT_BYTES,
+  MAX_RECOVERY_CIPHERTEXT_BYTES,
   type Header,
   type KeyBundle,
   type RecordCore,
@@ -27,30 +30,31 @@ function randomBytes(length: number): Uint8Array {
 function same(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
-async function hkdfKey(
+export async function hkdfKey(
   secret: Uint8Array,
   salt: Uint8Array,
   info: Uint8Array,
 ): Promise<CryptoKey> {
-  const material = await subtle.importKey(
-    "raw",
-    new Uint8Array(secret),
-    "HKDF",
-    false,
-    ["deriveKey"],
-  );
-  return subtle.deriveKey(
-    {
-      name: "HKDF",
-      hash: "SHA-256",
-      salt: new Uint8Array(salt),
-      info: new Uint8Array(info),
-    },
-    material,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"],
-  );
+  const secretCopy = new Uint8Array(secret);
+  try {
+    const material = await subtle.importKey("raw", secretCopy, "HKDF", false, [
+      "deriveKey",
+    ]);
+    return await subtle.deriveKey(
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: new Uint8Array(salt),
+        info: new Uint8Array(info),
+      },
+      material,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"],
+    );
+  } finally {
+    secretCopy.fill(0);
+  }
 }
 async function encrypt(
   key: CryptoKey,
@@ -58,18 +62,23 @@ async function encrypt(
   aad: Uint8Array,
   plaintext: Uint8Array,
 ): Promise<Uint8Array> {
-  return new Uint8Array(
-    await subtle.encrypt(
-      {
-        name: "AES-GCM",
-        iv: new Uint8Array(nonce),
-        additionalData: new Uint8Array(aad),
-        tagLength: 128,
-      },
-      key,
-      new Uint8Array(plaintext),
-    ),
-  );
+  const plaintextCopy = new Uint8Array(plaintext);
+  try {
+    return new Uint8Array(
+      await subtle.encrypt(
+        {
+          name: "AES-GCM",
+          iv: new Uint8Array(nonce),
+          additionalData: new Uint8Array(aad),
+          tagLength: 128,
+        },
+        key,
+        plaintextCopy,
+      ),
+    );
+  } finally {
+    plaintextCopy.fill(0);
+  }
 }
 async function decrypt(
   key: CryptoKey,
@@ -148,9 +157,46 @@ export function decodeRecoveryPhrase(mnemonic: string): Uint8Array {
     mnemonic.trim().split(/\s+/u).length !== 24
   )
     throw new Error("Expected 24 BIP-39 words");
-  const entropy = mnemonicToEntropy(mnemonic.trim(), wordlist);
-  requireBytes(entropy, 32);
-  return entropy;
+  try {
+    const entropy = mnemonicToEntropy(mnemonic.trim(), wordlist);
+    requireBytes(entropy, 32);
+    return entropy;
+  } catch {
+    // Do not propagate library errors containing an entered mnemonic word.
+    throw new Error("Invalid recovery phrase");
+  }
+}
+
+export function validateKeyBundle(bundle: KeyBundle): void {
+  requireBytes(bundle.kemSecretKey, 2400);
+  requireBytes(bundle.dsaSecretKey, 4032);
+  requireBytes(bundle.kemPublicKey, 1184);
+  requireBytes(bundle.dsaPublicKey, 1952);
+  if (
+    !same(ml_kem768.getPublicKey(bundle.kemSecretKey), bundle.kemPublicKey) ||
+    !same(ml_dsa65.getPublicKey(bundle.dsaSecretKey), bundle.dsaPublicKey)
+  )
+    throw new Error("Private-key bundle mismatch");
+  const { cipherText, sharedSecret } = ml_kem768.encapsulate(
+    bundle.kemPublicKey,
+  );
+  let recovered: Uint8Array | undefined;
+  try {
+    recovered = ml_kem768.decapsulate(cipherText, bundle.kemSecretKey);
+    if (!equalBytes(sharedSecret, recovered))
+      throw new Error("Private-key bundle mismatch");
+  } finally {
+    sharedSecret.fill(0);
+    recovered?.fill(0);
+  }
+  const selfTestMessage = new TextEncoder().encode("AV-key-self-test-v1");
+  const signature = ml_dsa65.sign(selfTestMessage, bundle.dsaSecretKey);
+  try {
+    if (!ml_dsa65.verify(signature, selfTestMessage, bundle.dsaPublicKey))
+      throw new Error("Private-key bundle mismatch");
+  } finally {
+    signature.fill(0);
+  }
 }
 export function confirmRecoveryWords(
   mnemonic: string,
@@ -182,6 +228,9 @@ export async function sealRecord(
   bundle: KeyBundle,
 ): Promise<RecordEnvelope> {
   requireBytes(plaintext);
+  if (plaintext.length > MAX_RECORD_PLAINTEXT_BYTES)
+    throw new Error("Record plaintext too large");
+  validateKeyBundle(bundle);
   if (
     !same(
       header.fingerprint,
@@ -219,6 +268,7 @@ export async function openRecord(
     throw new Error("Key fingerprint mismatch");
   if (!verifyRecord(envelope, bundle.dsaPublicKey))
     throw new Error("Invalid record signature");
+  validateKeyBundle(bundle);
   const sharedSecret = decapsulate(envelope.kemCiphertext, bundle.kemSecretKey);
   try {
     const key = await hkdfKey(
@@ -243,6 +293,7 @@ export async function wrapKeyBundle(
   bundle: KeyBundle,
 ): Promise<RecoveryEnvelope> {
   requireBytes(entropy, 32);
+  validateKeyBundle(bundle);
   const fingerprint = publicFingerprint(
     bundle.kemPublicKey,
     bundle.dsaPublicKey,
@@ -250,12 +301,18 @@ export async function wrapKeyBundle(
   const salt = randomBytes(32);
   const nonce = randomBytes(12);
   const key = await hkdfKey(entropy, salt, encodeWrapInfo(userId, keySetId));
-  const ciphertextAndTag = await encrypt(
-    key,
-    nonce,
-    encodeWrapAAD(userId, keySetId, fingerprint),
-    encodePrivateBundle(bundle),
-  );
+  const privateBytes = encodePrivateBundle(bundle);
+  let ciphertextAndTag: Uint8Array;
+  try {
+    ciphertextAndTag = await encrypt(
+      key,
+      nonce,
+      encodeWrapAAD(userId, keySetId, fingerprint),
+      privateBytes,
+    );
+  } finally {
+    privateBytes.fill(0);
+  }
   return {
     schemaVersion: 1,
     keySetId,
@@ -278,6 +335,8 @@ export async function unwrapKeyBundle(
   requireBytes(envelope.nonce, 12);
   requireBytes(envelope.ciphertextAndTag);
   if (envelope.ciphertextAndTag.length < 16) throw new Error("Missing GCM tag");
+  if (envelope.ciphertextAndTag.length > MAX_RECOVERY_CIPHERTEXT_BYTES)
+    throw new Error("Recovery envelope too large");
   const entropy = decodeRecoveryPhrase(mnemonic);
   try {
     const key = await hkdfKey(
@@ -293,20 +352,22 @@ export async function unwrapKeyBundle(
     );
     try {
       const bundle = decodePrivateBundle(plaintext);
-      if (
-        !same(bundle.kemPublicKey, expectedKemPublicKey) ||
-        !same(bundle.dsaPublicKey, expectedDsaPublicKey) ||
-        !same(
-          envelope.fingerprint,
-          publicFingerprint(bundle.kemPublicKey, bundle.dsaPublicKey),
-        ) ||
-        !same(
-          ml_kem768.getPublicKey(bundle.kemSecretKey),
-          bundle.kemPublicKey,
-        ) ||
-        !same(ml_dsa65.getPublicKey(bundle.dsaSecretKey), bundle.dsaPublicKey)
-      )
+      try {
+        if (
+          !same(bundle.kemPublicKey, expectedKemPublicKey) ||
+          !same(bundle.dsaPublicKey, expectedDsaPublicKey) ||
+          !same(
+            envelope.fingerprint,
+            publicFingerprint(bundle.kemPublicKey, bundle.dsaPublicKey),
+          )
+        )
+          throw new Error("Private-key bundle mismatch");
+        validateKeyBundle(bundle);
+      } catch {
+        bundle.kemSecretKey.fill(0);
+        bundle.dsaSecretKey.fill(0);
         throw new Error("Private-key bundle mismatch");
+      }
       return bundle;
     } finally {
       plaintext.fill(0);

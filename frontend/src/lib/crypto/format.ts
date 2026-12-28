@@ -31,6 +31,12 @@ export type RecoveryEnvelope = {
   ciphertextAndTag: Uint8Array;
 };
 
+// 16 KiB is enough for an MVP text secret plus encrypted title and type.
+export const MAX_RECORD_PLAINTEXT_BYTES = 16 * 1024;
+export const MAX_RECORD_CIPHERTEXT_BYTES = MAX_RECORD_PLAINTEXT_BYTES + 16;
+export const MAX_ENVELOPE_BYTES = 24 * 1024;
+export const MAX_RECOVERY_CIPHERTEXT_BYTES = 12 * 1024;
+
 export function requireBytes(
   value: unknown,
   length?: number,
@@ -58,18 +64,27 @@ function requireLabel(value: unknown, label: string): void {
 function equal(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((byte, i) => byte === b[i]);
 }
-export function encodeCanonical(value: CBORType): Uint8Array {
+function validateCborValue(value: CBORType): void {
   // v1 permits only fixed arrays, unsigned safe integers, text and byte strings.
-  if (Array.isArray(value)) value.forEach((item) => encodeCanonical(item));
+  if (Array.isArray(value)) value.forEach(validateCborValue);
   else if (!(value instanceof Uint8Array) && typeof value !== "string")
     requireUint(value);
+}
+export function encodeCanonical(value: CBORType): Uint8Array {
+  validateCborValue(value);
   return encodeCBOR(value);
 }
 export function decodeCanonical(bytes: Uint8Array): CBORType {
   requireBytes(bytes);
+  if (bytes.length > MAX_ENVELOPE_BYTES)
+    throw new Error("CBOR input too large");
   const value = decodeCBOR(bytes, { ctap2Canonical: true });
-  if (!equal(encodeCanonical(value), bytes))
-    throw new Error("Non-deterministic CBOR");
+  const reencoded = encodeCanonical(value);
+  try {
+    if (!equal(reencoded, bytes)) throw new Error("Non-deterministic CBOR");
+  } finally {
+    reencoded.fill(0);
+  }
   return value;
 }
 export function encodeHeader(h: Header): CBORType[] {
@@ -136,7 +151,11 @@ export function encodeCore(core: RecordCore): CBORType[] {
   requireBytes(core.kdfSalt, 32);
   requireBytes(core.nonce, 12);
   requireBytes(core.ciphertextAndTag);
-  if (core.ciphertextAndTag.length < 16) throw new Error("Missing GCM tag");
+  if (
+    core.ciphertextAndTag.length < 16 ||
+    core.ciphertextAndTag.length > MAX_RECORD_CIPHERTEXT_BYTES
+  )
+    throw new Error("Invalid record ciphertext length");
   return [
     encodeHeader(core.header),
     core.kemCiphertext,
@@ -150,7 +169,10 @@ export function encodeSignatureInput(core: RecordCore): Uint8Array {
 }
 export function encodeEnvelope(envelope: RecordEnvelope): Uint8Array {
   requireBytes(envelope.signature, 3309);
-  return encodeCanonical([encodeCore(envelope), envelope.signature]);
+  const encoded = encodeCanonical([encodeCore(envelope), envelope.signature]);
+  if (encoded.length > MAX_ENVELOPE_BYTES)
+    throw new Error("Record envelope too large");
+  return encoded;
 }
 export function decodeEnvelope(bytes: Uint8Array): RecordEnvelope {
   const envelope = decodeCanonical(bytes);
@@ -164,7 +186,11 @@ export function decodeEnvelope(bytes: Uint8Array): RecordEnvelope {
   requireBytes(kdfSalt, 32);
   requireBytes(nonce, 12);
   requireBytes(ciphertextAndTag);
-  if (ciphertextAndTag.length < 16) throw new Error("Missing GCM tag");
+  if (
+    ciphertextAndTag.length < 16 ||
+    ciphertextAndTag.length > MAX_RECORD_CIPHERTEXT_BYTES
+  )
+    throw new Error("Invalid record ciphertext length");
   return { header, kemCiphertext, kdfSalt, nonce, ciphertextAndTag, signature };
 }
 export function encodePrivateBundle(bundle: KeyBundle): Uint8Array {
@@ -182,14 +208,20 @@ export function encodePrivateBundle(bundle: KeyBundle): Uint8Array {
 }
 export function decodePrivateBundle(bytes: Uint8Array): KeyBundle {
   const value = decodeCanonical(bytes);
-  requireArray(value, 5);
-  requireLabel(value[0], "AV-private-v1");
-  const [, kemSecretKey, dsaSecretKey, kemPublicKey, dsaPublicKey] = value;
-  requireBytes(kemSecretKey, 2400);
-  requireBytes(dsaSecretKey, 4032);
-  requireBytes(kemPublicKey, 1184);
-  requireBytes(dsaPublicKey, 1952);
-  return { kemSecretKey, dsaSecretKey, kemPublicKey, dsaPublicKey };
+  try {
+    requireArray(value, 5);
+    requireLabel(value[0], "AV-private-v1");
+    const [, kemSecretKey, dsaSecretKey, kemPublicKey, dsaPublicKey] = value;
+    requireBytes(kemSecretKey, 2400);
+    requireBytes(dsaSecretKey, 4032);
+    requireBytes(kemPublicKey, 1184);
+    requireBytes(dsaPublicKey, 1952);
+    return { kemSecretKey, dsaSecretKey, kemPublicKey, dsaPublicKey };
+  } catch (error) {
+    if (Array.isArray(value))
+      for (const item of value) if (item instanceof Uint8Array) item.fill(0);
+    throw error;
+  }
 }
 export function encodePhraseRotation(
   userId: Uint8Array,
@@ -198,19 +230,23 @@ export function encodePhraseRotation(
 ): Uint8Array {
   requireBytes(userId, 16);
   requireBytes(envelope.keySetId, 16);
+  requireBytes(envelope.fingerprint, 32);
   requireBytes(envelope.salt, 32);
   requireBytes(envelope.nonce, 12);
   requireBytes(envelope.ciphertextAndTag);
   if (
     envelope.schemaVersion !== 1 ||
     envelope.ciphertextAndTag.length < 16 ||
+    envelope.ciphertextAndTag.length > MAX_RECOVERY_CIPHERTEXT_BYTES ||
     !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(expectedUpdatedAt)
   )
     throw new Error("Invalid rotation data");
   return encodeCanonical([
     "AV-phrase-rotate-v1",
+    envelope.schemaVersion,
     userId,
     envelope.keySetId,
+    envelope.fingerprint,
     expectedUpdatedAt,
     envelope.salt,
     envelope.nonce,
