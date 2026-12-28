@@ -1,17 +1,26 @@
-# Threat model
+# Threat model — proposed architecture
 
-## Assets and adversaries
+**Status:** design only. The current scaffold offers no vault security controls.
 
-Assets: vault plaintext, encryption keys, credentials, PIN, account session, ciphertext integrity, and experiment validity. Adversaries include a database reader, a network observer, a nearby camera/onlooker, a malicious account user, and a future cryptanalytic attacker. A compromised browser, malicious extension, or injected script is a high-impact adversary outside the initial protection guarantee.
+## Assets, attackers, boundaries
 
-## Surfaces and boundaries
+Assets are account credentials and sessions, recovery phrase, ML-KEM and ML-DSA private keys, record plaintext, record integrity, camera footage, PIN, and experiment validity. Attackers include a database thief, curious or malicious backend operator, network interceptor, credential thief, other account user, observer with a camera, and malicious browser code. Browser-to-API, browser-to-AI, camera-to-browser, and API-to-database are explicit trust boundaries.
 
-Browser code and dependencies, authentication endpoints, ciphertext APIs, database, camera permission, and experiment inputs are attack surfaces. Browser-to-API and browser-to-AI are network boundaries. Browser-to-camera is a permission boundary. User records require server-side ownership checks even though contents are encrypted. Server-side validation, rate limits, secure sessions, and HTTPS are required before public deployment.
+| Threat                             | Proposed protection                                                                                                                           | Remaining exposure                                                                                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database compromise                | Private-key bundle and records are AES-GCM ciphertext; recovery phrase is absent; sessions store token hashes; account passwords use Argon2id | Offline attack on weak account password; metadata, deletion, replay of old valid records; phrase loss cannot be repaired                                  |
+| Curious backend operator           | No plaintext record, raw private key, or phrase in API requests; client checks signatures and GCM tags                                        | Operator sees metadata and may serve malicious JavaScript, replace keys during bootstrap, withhold or roll back records. No complete zero-knowledge claim |
+| Network interception               | HTTPS/HSTS in deployment; Secure cookies; authenticated encryption protects record bytes                                                      | A compromised TLS endpoint or delivered script remains dangerous; TLS is needed even with encrypted records                                               |
+| Stolen account password/session    | Session expiration, CSRF defense, rate limits, ownership checks; separate recovery phrase needed for decryption                               | Attacker can fetch ciphertext, delete/withhold records, abuse account APIs. Password alone should not reveal plaintext                                    |
+| Malicious browser script/extension | Strict CSP, dependency review, no untrusted scripts, short unlock lifetime                                                                    | Can read plaintext, keys, phrase, and PIN while active. Browser JavaScript cannot reliably erase every copy                                               |
+| Lost device                        | New device can authenticate and unlock encrypted bundle using recovery phrase                                                                 | Without phrase, data is unrecoverable. An unlocked stolen device may expose plaintext                                                                     |
+| Unauthorized account access        | Server checks session and `(user_id, record_id)` for every operation; DB constraints; opaque IDs                                              | Broken access control can expose ciphertext and metadata or permit deletion; encryption is not a substitute for authorization                             |
+| Motion inference and onlookers     | Planned dynamic keypad and local, opt-in camera guard; synthetic comparison                                                                   | Scrambling does not eliminate inference. Camera detection has false positives/negatives and cannot reliably detect every secondary camera                 |
 
-## Assumptions and limits
+## Security assumptions and exclusions
 
-- Scrambling a keypad may weaken simple position-to-digit correlation; it does not stop screen recording, shoulder surfing, malware, or sophisticated behavioral inference. No reduction claim is valid without a fixed protocol, baselines, dataset, and measured uncertainty.
-- A webcam cannot reliably identify all onlookers or secondary cameras. MediaPipe can provide local visual signals for a narrowly defined guard; false positives and misses must be measured. The camera must be opt-in, processed locally, and stoppable.
-- ML-KEM addresses a class of public-key threats. It does not protect a stolen unlocked device, weak passwords, compromised JavaScript delivery, or metadata exposure.
-- Browser-delivered cryptography depends on trusting the served code on every load. Calling this completely zero-knowledge would overstate the design.
-- Health endpoints are implemented; the security controls here are plans, not current guarantees.
+The user protects a high-entropy recovery phrase outside the service. Browser and OS are uncompromised while unlocked. API code is trusted to enforce authorization; delivered frontend code is trusted at each load. Public-key fingerprints are checked against the locally decrypted key bundle. The server cannot forge an existing user's ML-DSA signature without their signing key, but can suppress or replay a previously signed envelope. Signature verification does not prove a record is fresh or that the user intended a particular UI action.
+
+The MVP does not address multi-device concurrent key rotation, malicious rollback with trusted monotonic counters, endpoint malware, phishing, full traffic analysis resistance, guaranteed JavaScript memory erasure, or recovery from both a lost phrase and lost unlocked devices. The proposed pure JavaScript post-quantum library does not claim constant-time behavior or an independent audit. Browser-side cryptography and ML-KEM do not make the whole application quantum-safe: password authentication, TLS, and browser delivery have separate security properties.
+
+No camera access or AI experiment is implemented. Future experiments must use fixed seeds and a documented baseline, never actual PINs or raw video sent to the AI service. Do not report an inference reduction without measured results.
