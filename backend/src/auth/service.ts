@@ -6,12 +6,6 @@ import { newOpaqueToken, tokenHash } from "./tokens.js";
 const verificationLifetimeMs = 15 * 60 * 1000;
 export const sessionLifetimeMs = 24 * 60 * 60 * 1000;
 
-export class MailDeliveryError extends Error {
-  constructor() {
-    super("Verification email could not be delivered");
-  }
-}
-
 export class AuthService {
   constructor(
     private readonly repository: AuthRepository,
@@ -31,7 +25,8 @@ export class AuthService {
       try {
         await this.mail.sendVerification(email, token);
       } catch {
-        throw new MailDeliveryError();
+        // Keep the response indistinguishable from an existing account.
+        console.error("Verification delivery failed");
       }
     }
   }
@@ -47,7 +42,7 @@ export class AuthService {
       try {
         await this.mail.sendVerification(email, token);
       } catch {
-        throw new MailDeliveryError();
+        console.error("Verification delivery failed");
       }
     }
   }
@@ -66,7 +61,11 @@ export class AuthService {
     if (!account || !valid) return undefined;
     const token = newOpaqueToken();
     const expiresAt = new Date(Date.now() + sessionLifetimeMs);
-    await this.repository.createSession(account.id, tokenHash(token), expiresAt);
+    await this.repository.createSession(
+      account.id,
+      tokenHash(token),
+      expiresAt,
+    );
     return {
       token,
       session: { userId: account.id, state: account.state, expiresAt },

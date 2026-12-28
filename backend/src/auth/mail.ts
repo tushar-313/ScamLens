@@ -13,7 +13,9 @@ function verificationUrl(origin: string, token: string): string {
   return `${origin}/verify-email#token=${token}`;
 }
 
-export function createMailProvider(config: AppConfig): VerificationMailProvider {
+export function createMailProvider(
+  config: AppConfig,
+): VerificationMailProvider {
   if (config.MAIL_PROVIDER === "dev") {
     const directory = resolve(config.DEV_MAIL_DIR);
     return {

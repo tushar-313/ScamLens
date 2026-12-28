@@ -1,6 +1,6 @@
 # Cryptographic architecture — revision for review
 
-**Status:** the isolated browser cryptographic foundation is implemented and tested; authentication, database storage, vault endpoints, key-management UI, and deployment controls are not implemented. Preserve ML-KEM-768 → HKDF-SHA-256 → AES-256-GCM, ML-DSA-65, and SHA3-256 in the browser. The account password authenticates to the server; a separate recovery phrase unlocks vault keys. A four-digit PIN is never a cryptographic key.
+**Status:** the isolated browser cryptographic foundation and PostgreSQL-backed account authentication are implemented and tested; vault key registration, encrypted record storage, key-management UI, and deployment controls are not implemented. Preserve ML-KEM-768 → HKDF-SHA-256 → AES-256-GCM, ML-DSA-65, and SHA3-256 in the browser. The account password authenticates to the server; a separate recovery phrase unlocks vault keys. A four-digit PIN is never a cryptographic key.
 
 ## Recovery and key lifecycle
 

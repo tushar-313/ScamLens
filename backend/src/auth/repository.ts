@@ -167,7 +167,9 @@ export class AuthRepository {
     );
   }
 
-  async findActiveSession(sessionHash: Buffer): Promise<ActiveSession | undefined> {
+  async findActiveSession(
+    sessionHash: Buffer,
+  ): Promise<ActiveSession | undefined> {
     const result = await this.pool.query<{
       user_id: string;
       state: AccountState;

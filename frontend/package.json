@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "test": "tsx --test src/lib/crypto/*.test.ts",
     "test:browser": "playwright test --project=chromium --project=webkit",
-    "test:browser:firefox": "playwright test --project=firefox"
+    "test:browser:firefox": "playwright test --project=firefox",
+    "test:auth:e2e": "npm run build -w backend && playwright test -c playwright.auth.config.ts"
   },
   "dependencies": {
     "@levischuck/tiny-cbor": "0.4.2",

@@ -2,7 +2,9 @@ import { z } from "zod";
 
 const schema = z
   .object({
-    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
     DATABASE_URL: z.string().min(1),
     HOST: z.string().default("127.0.0.1"),
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
@@ -18,24 +20,50 @@ const schema = z
   })
   .superRefine((value, context) => {
     const origin = new URL(value.FRONTEND_ORIGIN);
-    if (origin.origin !== value.FRONTEND_ORIGIN || origin.username || origin.password)
-      context.addIssue({ code: "custom", path: ["FRONTEND_ORIGIN"], message: "Must be an origin without a path or credentials" });
+    if (
+      origin.origin !== value.FRONTEND_ORIGIN ||
+      origin.username ||
+      origin.password
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["FRONTEND_ORIGIN"],
+        message: "Must be an origin without a path or credentials",
+      });
     if (value.NODE_ENV === "production" && origin.protocol !== "https:")
-      context.addIssue({ code: "custom", path: ["FRONTEND_ORIGIN"], message: "Production origin must use HTTPS" });
+      context.addIssue({
+        code: "custom",
+        path: ["FRONTEND_ORIGIN"],
+        message: "Production origin must use HTTPS",
+      });
     if (value.NODE_ENV === "production" && value.MAIL_PROVIDER !== "smtp")
-      context.addIssue({ code: "custom", path: ["MAIL_PROVIDER"], message: "Production requires SMTP" });
+      context.addIssue({
+        code: "custom",
+        path: ["MAIL_PROVIDER"],
+        message: "Production requires SMTP",
+      });
     if (
       value.MAIL_PROVIDER === "smtp" &&
       (!value.SMTP_HOST || !value.SMTP_PORT || !value.SMTP_FROM)
     )
-      context.addIssue({ code: "custom", path: ["SMTP_HOST"], message: "SMTP host, port, and sender are required" });
+      context.addIssue({
+        code: "custom",
+        path: ["SMTP_HOST"],
+        message: "SMTP host, port, and sender are required",
+      });
     if (Boolean(value.SMTP_USER) !== Boolean(value.SMTP_PASSWORD))
-      context.addIssue({ code: "custom", path: ["SMTP_USER"], message: "SMTP user and password must be set together" });
+      context.addIssue({
+        code: "custom",
+        path: ["SMTP_USER"],
+        message: "SMTP user and password must be set together",
+      });
   });
 
 export type AppConfig = z.infer<typeof schema>;
 
-export function readConfig(environment: NodeJS.ProcessEnv = process.env): AppConfig {
+export function readConfig(
+  environment: NodeJS.ProcessEnv = process.env,
+): AppConfig {
   const result = schema.safeParse(environment);
   if (!result.success)
     throw new Error(

@@ -19,7 +19,12 @@ export function sendError(
   response.status(status).json({ error: { code, message } });
 }
 
-export const errorHandler: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
+export const errorHandler: ErrorRequestHandler = (
+  error: unknown,
+  _request,
+  response,
+  _next,
+) => {
   void _next;
   if (error instanceof HttpError) {
     sendError(response, error.status, error.code, error.message);

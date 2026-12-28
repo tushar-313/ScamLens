@@ -8,6 +8,9 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 try {
   await runMigrations(pool);
   console.info("Database migrations applied");
+} catch {
+  console.error("Database migration failed");
+  process.exitCode = 1;
 } finally {
   await pool.end();
 }

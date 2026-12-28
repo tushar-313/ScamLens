@@ -2,18 +2,28 @@ import type { RequestHandler, Router as ExpressRouter } from "express";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
-import { AuthService, MailDeliveryError, sessionLifetimeMs } from "../auth/service.js";
+import { AuthService, sessionLifetimeMs } from "../auth/service.js";
 import { AuthRepository } from "../auth/repository.js";
 import { isCanonicalToken } from "../auth/tokens.js";
 import type { AppConfig } from "../config/env.js";
-import { activeSession, cookieName, requireSession, sessionCookieToken } from "../middleware/authorization.js";
+import {
+  activeSession,
+  cookieName,
+  requireSession,
+  sessionCookieToken,
+} from "../middleware/authorization.js";
 import { HttpError, sendError } from "../middleware/errors.js";
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
-const registerBody = z.strictObject({ email, password: z.string().min(12).max(128) });
+const registerBody = z.strictObject({
+  email,
+  password: z.string().min(12).max(128),
+});
 const emailBody = z.strictObject({ email });
 const loginBody = z.strictObject({ email, password: z.string().max(128) });
-const tokenBody = z.strictObject({ token: z.string().refine(isCanonicalToken) });
+const tokenBody = z.strictObject({
+  token: z.string().refine(isCanonicalToken),
+});
 const emptyBody = z.strictObject({});
 
 function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -43,16 +53,21 @@ function limited(limit: number): RequestHandler {
 }
 
 function asyncRoute(
-  handler: (request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) => Promise<void>,
+  handler: (
+    request: Parameters<RequestHandler>[0],
+    response: Parameters<RequestHandler>[1],
+  ) => Promise<void>,
 ): RequestHandler {
   return (request, response, next) => {
     void handler(request, response).catch(next);
   };
 }
 
-function sessionResponse(
-  session: { userId: string; state: string; expiresAt: Date },
-): { userId: string; state: string; expiresAt: string } {
+function sessionResponse(session: {
+  userId: string;
+  state: string;
+  expiresAt: Date;
+}): { userId: string; state: string; expiresAt: string } {
   return {
     userId: session.userId,
     state: session.state,
@@ -80,14 +95,11 @@ export function createAuthRouter(
     limited(5),
     jsonOnly,
     asyncRoute(async (request, response) => {
-      const { email: address, password } = parseBody(registerBody, request.body);
-      try {
-        await service.register(address, password);
-      } catch (error) {
-        if (error instanceof MailDeliveryError)
-          throw new HttpError(503, "MAIL_UNAVAILABLE", "Verification email unavailable");
-        throw error;
-      }
+      const { email: address, password } = parseBody(
+        registerBody,
+        request.body,
+      );
+      await service.register(address, password);
       response.status(202).json({ status: "accepted" });
     }),
   );
@@ -98,13 +110,7 @@ export function createAuthRouter(
     jsonOnly,
     asyncRoute(async (request, response) => {
       const { email: address } = parseBody(emailBody, request.body);
-      try {
-        await service.resendVerification(address);
-      } catch (error) {
-        if (error instanceof MailDeliveryError)
-          throw new HttpError(503, "MAIL_UNAVAILABLE", "Verification email unavailable");
-        throw error;
-      }
+      await service.resendVerification(address);
       response.status(202).json({ status: "accepted" });
     }),
   );
@@ -129,7 +135,11 @@ export function createAuthRouter(
       const { email: address, password } = parseBody(loginBody, request.body);
       const result = await service.login(address, password);
       if (!result)
-        throw new HttpError(401, "INVALID_CREDENTIALS", "Invalid email or password");
+        throw new HttpError(
+          401,
+          "INVALID_CREDENTIALS",
+          "Invalid email or password",
+        );
       response.cookie(name, result.token, {
         ...cookieOptions,
         maxAge: sessionLifetimeMs,
@@ -140,7 +150,8 @@ export function createAuthRouter(
 
   router.get("/session", authenticated, (_request, response) => {
     const session = activeSession(response);
-    if (!session) throw new HttpError(401, "UNAUTHENTICATED", "Authentication required");
+    if (!session)
+      throw new HttpError(401, "UNAUTHENTICATED", "Authentication required");
     response.json(sessionResponse(session));
   });
 
@@ -154,6 +165,9 @@ export function createAuthRouter(
       response.clearCookie(name, cookieOptions);
       response.status(204).end();
     }),
+  );
+  router.use((_request, response) =>
+    sendError(response, 404, "NOT_FOUND", "Not found"),
   );
   return router;
 }

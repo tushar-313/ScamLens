@@ -39,7 +39,12 @@ export function requireSession(
       .findActiveSession(tokenHash(token))
       .then((session) => {
         if (!session) {
-          sendError(response, 401, "UNAUTHENTICATED", "Authentication required");
+          sendError(
+            response,
+            401,
+            "UNAUTHENTICATED",
+            "Authentication required",
+          );
           return;
         }
         response.locals.auth = session;
@@ -56,13 +61,22 @@ export const requireVerified: RequestHandler = (_request, response, next) => {
     return;
   }
   if (session.state === "pending") {
-    sendError(response, 403, "ACCOUNT_NOT_VERIFIED", "Verified account required");
+    sendError(
+      response,
+      403,
+      "ACCOUNT_NOT_VERIFIED",
+      "Verified account required",
+    );
     return;
   }
   next();
 };
 
-export const requireKeySetupComplete: RequestHandler = (_request, response, next) => {
+export const requireKeySetupComplete: RequestHandler = (
+  _request,
+  response,
+  next,
+) => {
   const session = activeSession(response);
   if (!session) {
     sendError(response, 401, "UNAUTHENTICATED", "Authentication required");
