@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { KeyBundle } from "../../lib/crypto/format";
 import { generateKeyBundle } from "../../lib/crypto/foundation";
 import type { AccountSession } from "../../services/auth";
-import type { TrustStatus } from "../../services/trust";
+import type { TrustAnalysisResult, TrustStatus } from "../../services/trust";
 import {
   decryptVaultPayload,
   encryptVaultPayload,
@@ -16,10 +16,11 @@ import {
   type VaultRecordMeta,
 } from "../../services/vault";
 import AuthPanel from "../auth/AuthPanel";
+import ProofCardPanel from "./ProofCardPanel";
 
 interface Props {
   draft: { title: string; body: string } | null;
-  proofSource?: unknown;
+  proofSource?: TrustAnalysisResult | null;
   onClearDraft: () => void;
   status: TrustStatus | null;
 }
@@ -33,7 +34,12 @@ interface SandboxResult {
   verifiedDecrypted: DecryptedVaultRecord;
 }
 
-export default function VaultPanel({ draft, onClearDraft, status }: Props) {
+export default function VaultPanel({
+  draft,
+  proofSource,
+  onClearDraft,
+  status,
+}: Props) {
   const [session, setSession] = useState<AccountSession | null>(null);
   const [keySet, setKeySet] = useState<VaultKeySetDto | null>(null);
   const [bundle, setBundle] = useState<KeyBundle | null>(null);
@@ -327,6 +333,9 @@ export default function VaultPanel({ draft, onClearDraft, status }: Props) {
           </button>
         </div>
       )}
+
+      {/* Tamper-proof signed .aegis proof card */}
+      <ProofCardPanel proofSource={proofSource} />
 
       {/* Local Instant PQC Sandbox — works with zero DB setup for live pitch demos */}
       <section className="rounded-xl border border-aegis-gold/30 bg-aegis-panel p-6">
