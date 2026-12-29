@@ -1,18 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   authApi,
   AuthApiError,
   type AccountSession,
 } from "../../services/auth";
 
-type Mode = "login" | "register" | "resend";
+type Mode = "login" | "register";
 
 function errorMessage(error: unknown): string {
   if (error instanceof AuthApiError) {
     if (error.code === "INVALID_CREDENTIALS")
       return "Invalid email or password.";
-    if (error.code === "INVALID_TOKEN")
-      return "The verification link is invalid or expired.";
     if (error.code === "RATE_LIMITED")
       return "Too many attempts. Try again later.";
     if (error.code === "INVALID_REQUEST")
@@ -28,30 +26,7 @@ export default function AuthPanel() {
   const [session, setSession] = useState<AccountSession | null>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const initialCheckStarted = useRef(false);
-
   useEffect(() => {
-    if (initialCheckStarted.current) return;
-    initialCheckStarted.current = true;
-    const fragment = window.location.hash;
-    const token =
-      window.location.pathname === "/verify-email"
-        ? new URLSearchParams(fragment.slice(1)).get("token")
-        : null;
-    if (window.location.pathname === "/verify-email" && fragment)
-      window.history.replaceState(null, "", window.location.pathname);
-    if (token) {
-      setBusy(true);
-      void authApi
-        .verifyEmail(token)
-        .then(async () => {
-          setNotice("Email verified. Sign in to continue.");
-          setMode("login");
-          setSession(await authApi.session().catch(() => null));
-        })
-        .catch((error: unknown) => setNotice(errorMessage(error)))
-        .finally(() => setBusy(false));
-    }
     void authApi
       .session()
       .then(setSession)
@@ -76,15 +51,7 @@ export default function AuthPanel() {
     try {
       if (mode === "register") {
         await authApi.register(email, password);
-        setNotice(
-          "If this address can be registered, a verification email will arrive.",
-        );
-        setMode("login");
-      } else if (mode === "resend") {
-        await authApi.resend(email);
-        setNotice(
-          "If this account needs verification, a new email will arrive.",
-        );
+        setNotice("If this account was created, you can sign in now.");
         setMode("login");
       } else {
         const nextSession = await authApi.login(email, password);
@@ -123,14 +90,12 @@ export default function AuthPanel() {
           {notice}
         </p>
       )}
-      {session && mode !== "resend" ? (
+      {session ? (
         <div className="mt-5 space-y-4">
           <p className="text-slate-300">
-            {session.state === "pending"
-              ? "Email verification is required before account setup."
-              : session.state === "verified"
-                ? "Email verified. Vault key setup is not available yet."
-                : "Account setup complete. Vault access is not available in this build."}
+            {session.state === "registered"
+              ? "Account registered. Vault key setup is not available yet."
+              : "Account setup complete. Vault access is not available in this build."}
           </p>
           <p className="text-xs text-slate-500">
             Session expires {new Date(session.expiresAt).toLocaleString()}.
@@ -143,16 +108,6 @@ export default function AuthPanel() {
           >
             Sign out
           </button>
-          {session.state === "pending" && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setMode("resend")}
-              className="ml-3 text-sm text-cyan-300 hover:underline disabled:opacity-50"
-            >
-              Resend verification email
-            </button>
-          )}
         </div>
       ) : (
         <div className="mt-5">
@@ -173,14 +128,6 @@ export default function AuthPanel() {
             >
               Register
             </button>
-            <button
-              type="button"
-              onClick={() => setMode("resend")}
-              aria-pressed={mode === "resend"}
-              className="text-cyan-300 hover:underline"
-            >
-              Resend email
-            </button>
           </div>
           <form
             onSubmit={(event) => void submit(event)}
@@ -197,23 +144,21 @@ export default function AuthPanel() {
                 className="mt-1 block w-full rounded-md border border-slate-600 bg-slate-950 px-3 py-2 text-white"
               />
             </label>
-            {mode !== "resend" && (
-              <label className="block text-sm text-slate-300">
-                Password
-                <input
-                  type="password"
-                  autoComplete={
-                    mode === "register" ? "new-password" : "current-password"
-                  }
-                  required
-                  minLength={mode === "register" ? 12 : undefined}
-                  maxLength={128}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="mt-1 block w-full rounded-md border border-slate-600 bg-slate-950 px-3 py-2 text-white"
-                />
-              </label>
-            )}
+            <label className="block text-sm text-slate-300">
+              Password
+              <input
+                type="password"
+                autoComplete={
+                  mode === "register" ? "new-password" : "current-password"
+                }
+                required
+                minLength={mode === "register" ? 12 : undefined}
+                maxLength={128}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="mt-1 block w-full rounded-md border border-slate-600 bg-slate-950 px-3 py-2 text-white"
+              />
+            </label>
             <button
               type="submit"
               disabled={busy}
@@ -223,9 +168,7 @@ export default function AuthPanel() {
                 ? "Working…"
                 : mode === "login"
                   ? "Sign in"
-                  : mode === "register"
-                    ? "Create account"
-                    : "Send verification email"}
+                  : "Create account"}
             </button>
           </form>
         </div>

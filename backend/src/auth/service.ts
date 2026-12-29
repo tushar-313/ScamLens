@@ -1,54 +1,15 @@
-import type { VerificationMailProvider } from "./mail.js";
 import { getDummyVerifier, hashPassword, verifyPassword } from "./password.js";
 import { AuthRepository, type ActiveSession } from "./repository.js";
 import { newOpaqueToken, tokenHash } from "./tokens.js";
 
-const verificationLifetimeMs = 15 * 60 * 1000;
 export const sessionLifetimeMs = 24 * 60 * 60 * 1000;
 
 export class AuthService {
-  constructor(
-    private readonly repository: AuthRepository,
-    private readonly mail: VerificationMailProvider,
-  ) {}
+  constructor(private readonly repository: AuthRepository) {}
 
   async register(email: string, password: string): Promise<void> {
     const passwordHash = await hashPassword(password);
-    const token = newOpaqueToken();
-    const created = await this.repository.createPendingAccount(
-      email,
-      passwordHash,
-      tokenHash(token),
-      new Date(Date.now() + verificationLifetimeMs),
-    );
-    if (created) {
-      try {
-        await this.mail.sendVerification(email, token);
-      } catch {
-        // Keep the response indistinguishable from an existing account.
-        console.error("Verification delivery failed");
-      }
-    }
-  }
-
-  async resendVerification(email: string): Promise<void> {
-    const token = newOpaqueToken();
-    const replaced = await this.repository.replacePendingVerificationToken(
-      email,
-      tokenHash(token),
-      new Date(Date.now() + verificationLifetimeMs),
-    );
-    if (replaced) {
-      try {
-        await this.mail.sendVerification(email, token);
-      } catch {
-        console.error("Verification delivery failed");
-      }
-    }
-  }
-
-  verifyEmail(token: string): Promise<boolean> {
-    return this.repository.consumeVerificationToken(tokenHash(token));
+    await this.repository.createAccount(email, passwordHash);
   }
 
   async login(

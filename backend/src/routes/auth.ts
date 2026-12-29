@@ -4,7 +4,6 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { AuthService, sessionLifetimeMs } from "../auth/service.js";
 import { AuthRepository } from "../auth/repository.js";
-import { isCanonicalToken } from "../auth/tokens.js";
 import type { AppConfig } from "../config/env.js";
 import {
   activeSession,
@@ -19,11 +18,7 @@ const registerBody = z.strictObject({
   email,
   password: z.string().min(12).max(128),
 });
-const emailBody = z.strictObject({ email });
 const loginBody = z.strictObject({ email, password: z.string().max(128) });
-const tokenBody = z.strictObject({
-  token: z.string().refine(isCanonicalToken),
-});
 const emptyBody = z.strictObject({});
 
 function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -101,29 +96,6 @@ export function createAuthRouter(
       );
       await service.register(address, password);
       response.status(202).json({ status: "accepted" });
-    }),
-  );
-
-  router.post(
-    "/verification-resend",
-    limited(3),
-    jsonOnly,
-    asyncRoute(async (request, response) => {
-      const { email: address } = parseBody(emailBody, request.body);
-      await service.resendVerification(address);
-      response.status(202).json({ status: "accepted" });
-    }),
-  );
-
-  router.post(
-    "/verify-email",
-    limited(10),
-    jsonOnly,
-    asyncRoute(async (request, response) => {
-      const { token } = parseBody(tokenBody, request.body);
-      if (!(await service.verifyEmail(token)))
-        throw new HttpError(400, "INVALID_TOKEN", "Invalid or expired token");
-      response.json({ state: "verified" });
     }),
   );
 

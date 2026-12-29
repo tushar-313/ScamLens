@@ -2,7 +2,10 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { Pool } from "pg";
 
-const migrations = ["001_auth.sql"] as const;
+const migrations = [
+  "001_auth.sql",
+  "002_remove_email_verification.sql",
+] as const;
 
 export async function runMigrations(pool: Pool): Promise<void> {
   const client = await pool.connect();

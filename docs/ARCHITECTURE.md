@@ -1,30 +1,28 @@
-# Architecture — authentication implementation and vault plan
+# Architecture — account authentication and planned vault
 
-**Implemented:** frontend startup and account view, two health endpoints, isolated browser cryptographic foundation, and PostgreSQL-backed account registration, email verification, login, sessions, logout, and lifecycle middleware. **Planned only:** key registration, vault storage, and their UI. [Cryptography](CRYPTOGRAPHY.md) is the normative byte-format definition.
+**Implemented:** React account view, Express account/session API, PostgreSQL migrations, AI and backend health endpoints, and isolated browser cryptographic foundation. **Planned:** key registration, encrypted vault records, keypad experiment, and camera guard. [Cryptography](CRYPTOGRAPHY.md) defines the v1 byte format.
 
 ```mermaid
 flowchart LR
-  U[User: account password and BIP-39 phrase] --> B[Browser: key generation, unlock, encrypt, sign]
-  B -->|HTTPS: credentials, public keys, ciphertext| V[Express API]
-  V --> P[(Managed PostgreSQL)]
-  V --> M[Email verification delivery]
-  B -->|Synthetic/anonymized motion features only| A[FastAPI experiment engine]
-  C[Optional camera] -->|Local processing after permission| B
+  U[User: account password and later BIP-39 phrase] --> B[Browser: account UI and isolated cryptography]
+  B -->|HTTPS: credentials and session cookie| V[Express API]
+  V --> P[(PostgreSQL)]
+  B -->|Planned: public keys and ciphertext| V
+  B -->|Planned: synthetic motion features| A[FastAPI experiment engine]
 ```
 
-## States and trust boundaries
+## Account states and trust boundaries
 
-`pending` means registered but email unverified. `verified` means the email token was consumed, but no key set exists. `key-setup-complete` is reserved for a future transaction that inserts one immutable public-key set and one encrypted private-key bundle. The current database trigger permits only `pending` → `verified` → `key-setup-complete`; no API can perform the second transition yet. Pending sessions can read `/auth/session` to see status but cannot access ordinary authenticated application routes. `requireVerified` allows verified and complete accounts; `requireKeySetupComplete` gates future vault routes. Both follow `requireSession`, which reads current account state from PostgreSQL on every request. An abandoned setup remains `verified` and must restart with newly generated recovery entropy and keys.
+Registration creates `registered`; there is no email verification. A future atomic transaction that stores one public-key set and encrypted private-key bundle may transition the account to `key-setup-complete`. Migration `002_remove_email_verification.sql` maps existing `pending` and `verified` accounts to `registered`, retains existing `key-setup-complete` accounts and sessions, removes the verification-token table, and replaces the state constraint and trigger. Migration `001_auth.sql` remains unchanged for history. No current API changes state after registration.
 
 ```mermaid
 stateDiagram-v2
-  [*] --> pending: Register
-  pending --> verified: Confirm email token
-  verified --> key_setup_complete: Planned key set + encrypted bundle transaction
+  [*] --> registered: Register
+  registered --> key_setup_complete: Planned atomic key registration
   key_setup_complete --> key_setup_complete: Login, lock, unlock, logout
 ```
 
-The account password is a **server authentication credential**. The 24-word BIP-39 phrase is a **browser-only vault unlock secret** encoding 32 random bytes. Password login starts a server session but does not unlock keys. The account view registers, verifies via a fragment-stripped email link, logs in, displays server state, and logs out with credentialed requests. It stores no password or session token in localStorage. The browser foundation can locally check phrases and perform cryptography, but no unlock UI or vault API integration exists. The Express API currently validates authentication input, email tokens, sessions, and lifecycle state. Future API work must validate record ownership, versions, revisions, and signatures while storing opaque ciphertext. It must never receive the phrase, raw private keys, actual PIN, or record plaintext. The AI engine has no vault database access and receives no raw video or PIN.
+The account password authenticates to the server. The planned 24-word BIP-39 phrase unlocks encrypted keys **only in the browser**. Login creates a database-backed session but does not unlock vault keys. `requireSession` checks the hashed cookie token, expiry, revocation, and current account state on every request. Future key registration will require a registered session; every vault route must also apply `requireKeySetupComplete`. Client requests cannot set lifecycle state. The API must never receive the phrase, private keys, plaintext vault records, actual PIN, or camera footage. The AI engine has no database access.
 
 ```mermaid
 sequenceDiagram
@@ -32,37 +30,23 @@ sequenceDiagram
   participant API
   participant DB
   Browser->>API: Register email + password
-  API->>DB: Create pending account, password verifier, email token hash
+  API->>DB: Store registered account and Argon2id verifier
   API-->>Browser: Generic accepted response
-  Browser->>API: Follow email verification link
-  API->>DB: Mark verified; consume token
-  Note over Browser,DB: The following key/vault integration is planned
-  Browser->>Browser: Generate keys + 24 words; confirm phrase; wrap private keys
+  Browser->>API: Login email + password
+  API->>DB: Verify password; store hashed session token
+  API-->>Browser: HttpOnly session cookie and registered state
+  Browser->>API: GET /auth/session
+  API->>DB: Check session expiry, revocation, current state
+  Note over Browser,DB: Key setup and vault requests are planned
+  Browser->>Browser: Generate keys and phrase; wrap keys locally
   Browser->>API: Register public keys + encrypted bundle
-  API->>DB: Atomically store key set/bundle; mark key-setup-complete
-  Browser->>Browser: Display locally calculated fingerprint
-  Browser->>Browser: ML-KEM encapsulate; HKDF; AES-GCM; ML-DSA sign
-  Browser->>API: Store signed encrypted record
-  API->>DB: Check session, state, owner, revision, signature
-  Browser->>API: Retrieve owned envelope
-  API-->>Browser: Ciphertext, KEM ciphertext, nonce, salt, signature
-  Browser->>Browser: Verify, decapsulate, derive, decrypt
+  API->>DB: Atomically store bundle and mark key-setup-complete
 ```
 
 ## Persistence and deployment
 
-The authentication module now uses PostgreSQL via `pg` and checksum-checked SQL migration `001_auth.sql`. A managed PostgreSQL instance remains the deployment recommendation. Backend startup applies migrations under an advisory lock before listening. Keep database and SMTP credentials on the backend. The current API allows one exact frontend origin with credentialed CORS and requires that Origin for mutations; production cookies are `Secure`, `HttpOnly`, `SameSite=Lax`, host-only, and prefixed `__Host-`. Development uses a non-Secure loopback cookie and a private local mail outbox. Rate limits use process memory, so multiple API replicas need a shared limiter before deployment. Email verification demonstrates address control at verification time; it does not authenticate a cryptographic public key.
+PostgreSQL stores `users` (`id` UUID, normalized unique email, Argon2id `password_hash`, constrained state, timestamps) and `sessions` (UUID, user FK, 32-byte SHA-256 token hash, expiry, revocation, timestamps). Migration history is checksum checked and applied under an advisory lock. No email-verification token or SMTP table exists after migration 002. `ON DELETE CASCADE` applies to account-owned sessions. Expired sessions need a future pruning job.
 
-| Entity                                    | Minimum fields / relationship                                                                                                         | Constraints and sensitivity                                                                                             |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `users` (implemented)                     | `id` UUID PK, `email_normalized`, `password_hash`, `state` constrained text (`pending`, `verified`, `key-setup-complete`), timestamps | Unique normalized email; Argon2id verifier sensitive; transition trigger; no phrase                                     |
-| `email_verification_tokens` (implemented) | `id` UUID PK, `user_id` FK, `token_hash` `bytea`, `expires_at`, `consumed_at`, `created_at`                                           | 32-byte SHA-256 hash of a random token; one unconsumed token per user; no raw token in DB                               |
-| `sessions` (implemented)                  | `id` UUID PK, `user_id` FK, `token_hash` `bytea`, `expires_at`, `revoked_at`, `created_at`                                            | 32-byte SHA-256 hash of a random cookie token; expiry and revocation checked from DB                                    |
-| `public_keys`                             | `id` (client key-set UUID) PK, `user_id` FK, `kem_public_key`, `dsa_public_key`, `fingerprint_sha3_256`, `created_at`                 | Exactly one immutable key set per user in MVP; validate algorithm/length/fingerprint; public but substitution-sensitive |
-| `private_key_envelopes`                   | `user_id` PK/FK, `key_set_id` FK, `schema_version`, `salt`, `nonce`, `ciphertext_and_tag`, `updated_at`                               | Exactly one per key set; AES-GCM-wrapped raw keys; no server decrypt path                                               |
-| `vault_records`                           | `id` (client UUID) PK, `user_id` FK, `key_set_id` FK, `revision`, v1 envelope fields, timestamps                                      | Index `(user_id,id)`; bounded binary lengths; title/type encrypted; signed deterministic CBOR fields                    |
-| Cryptographic metadata                    | `schema_version`, algorithm IDs, fingerprint, nonce/salt lengths in key and record rows                                               | No separate table in MVP; version 1 fixes algorithms; unknown version rejected                                          |
+Planned tables are `public_keys`, `private_key_envelopes`, and `vault_records` as described in [API specification](API_SPECIFICATION.md). Their creation and the `registered` → `key-setup-complete` transaction are outside this change. Public-key authenticity, ciphertext metadata exposure, and rollback/deletion limitations remain as documented in [threat model](THREAT_MODEL.md).
 
-Binary fields are PostgreSQL `bytea` and unpadded base64url in transport JSON. `ON DELETE CASCADE` applies to account-owned rows. Server timestamps, record counts, ciphertext sizes, and access timing still leak information. ML-DSA signatures and AES-GCM do not prevent server deletion or replay of older valid records. Password reset and private-key rotation are outside MVP; password reset cannot restore vault keys.
-
-The browser foundation now uses pinned noble/scure packages and `@levischuck/tiny-cbor` for the v1 fixed-array subset. Fingerprint export is planned as an offline printable/downloadable card; new-device comparison is a UI step after local phrase unlock. Neither UI nor server key-registration flow exists yet.
+The API allows one exact frontend origin with credentialed CORS and requires it for mutations. Production cookies are host-only `__Host-aegis_session` with `Secure`, `HttpOnly`, and `SameSite=Lax`; loopback development uses a non-Secure cookie. TLS termination, HSTS, proxy trust, database TLS, and a shared rate limiter still need deployment validation. Rate limits currently use process memory. The browser stores no password or session token in localStorage.

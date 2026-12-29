@@ -13,9 +13,9 @@ export default function App() {
       <section className="mt-12 rounded-xl border border-slate-700 bg-slate-900 p-6">
         <h2 className="text-lg font-semibold">Secure account access</h2>
         <p className="mt-2 text-slate-400">
-          Account registration and email verification are available. Encrypted
-          vault storage, dynamic PIN entry, privacy detection, and attack
-          experiments are still planned. Do not enter vault secrets.
+          Account registration and sign-in are available. Encrypted vault
+          storage, dynamic PIN entry, privacy detection, and attack experiments
+          are still planned. Do not enter vault secrets.
         </p>
       </section>
       <AuthPanel />

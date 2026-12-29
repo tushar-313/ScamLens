@@ -54,24 +54,6 @@ export function requireSession(
   };
 }
 
-export const requireVerified: RequestHandler = (_request, response, next) => {
-  const session = activeSession(response);
-  if (!session) {
-    sendError(response, 401, "UNAUTHENTICATED", "Authentication required");
-    return;
-  }
-  if (session.state === "pending") {
-    sendError(
-      response,
-      403,
-      "ACCOUNT_NOT_VERIFIED",
-      "Verified account required",
-    );
-    return;
-  }
-  next();
-};
-
 export const requireKeySetupComplete: RequestHandler = (
   _request,
   response,

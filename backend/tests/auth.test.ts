@@ -1,61 +1,51 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { after, before, beforeEach, test } from "node:test";
 import { Pool } from "pg";
 import supertest from "supertest";
 import { createApp } from "../src/app.js";
 import {
-  createMailProvider,
-  type VerificationMailProvider,
-} from "../src/auth/mail.js";
-import {
   passwordHashParameters,
+  hashPassword,
   verifyPassword,
 } from "../src/auth/password.js";
 import { AuthRepository } from "../src/auth/repository.js";
 import { AuthService } from "../src/auth/service.js";
-import { newOpaqueToken } from "../src/auth/tokens.js";
 import { readConfig } from "../src/config/env.js";
+import { runMigrations } from "../src/db/migrations.js";
 import {
   requireKeySetupComplete,
   requireSession,
-  requireVerified,
 } from "../src/middleware/authorization.js";
-import { runMigrations } from "../src/db/migrations.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl || !new URL(databaseUrl).pathname.endsWith("_test"))
   throw new Error("TEST_DATABASE_URL must name a disposable *_test database");
 const pool = new Pool({ connectionString: databaseUrl });
 const origin = "http://127.0.0.1:5173";
-
-class CapturingMail implements VerificationMailProvider {
-  sent: Array<{ email: string; token: string }> = [];
-  async sendVerification(email: string, token: string): Promise<void> {
-    this.sent.push({ email, token });
-  }
-}
+const password = "a-long-disposable-test-password";
 
 function setup(production = false) {
-  const mail = new CapturingMail();
   const config = readConfig({
     DATABASE_URL: databaseUrl,
     NODE_ENV: production ? "production" : "test",
     FRONTEND_ORIGIN: production ? "https://vault.example.test" : origin,
-    MAIL_PROVIDER: production ? "smtp" : "dev",
-    SMTP_HOST: production ? "smtp.example.test" : undefined,
-    SMTP_PORT: production ? "587" : undefined,
-    SMTP_FROM: production ? "vault@example.test" : undefined,
   });
   const repository = new AuthRepository(pool);
-  const service = new AuthService(repository, mail);
-  const app = createApp(config, repository, service);
-  return { app, mail, config };
+  const service = new AuthService(repository);
+  return { app: createApp(config, repository, service), config, repository };
 }
 
-const password = "a-long-disposable-test-password";
+async function register(
+  app: ReturnType<typeof createApp>,
+  address = "a@example.com",
+) {
+  return supertest(app)
+    .post("/auth/register")
+    .set("Origin", origin)
+    .send({ email: address, password });
+}
 
 before(async () => {
   await runMigrations(pool);
@@ -67,21 +57,14 @@ after(async () => {
   await pool.end();
 });
 
-test("registration normalizes email, hashes password, and hides duplicate status", async () => {
-  const { app, mail } = setup();
-  const first = await supertest(app)
-    .post("/auth/register")
-    .set("Origin", origin)
-    .send({ email: "  Alice@Example.COM ", password });
+test("registration creates an immediately usable account without tokens", async () => {
+  const { app } = setup();
+  const first = await register(app, "  Alice@Example.COM ");
+  const duplicate = await register(app, "alice@example.com");
   assert.equal(first.status, 202);
-  assert.deepEqual(first.body, { status: "accepted" });
-  const duplicate = await supertest(app)
-    .post("/auth/register")
-    .set("Origin", origin)
-    .send({ email: "alice@example.com", password });
   assert.equal(duplicate.status, 202);
+  assert.deepEqual(first.body, { status: "accepted" });
   assert.deepEqual(duplicate.body, first.body);
-  assert.equal(mail.sent.length, 1);
   const users = await pool.query<{
     email_normalized: string;
     password_hash: string;
@@ -89,7 +72,7 @@ test("registration normalizes email, hashes password, and hides duplicate status
   }>("SELECT email_normalized, password_hash, state FROM users");
   assert.equal(users.rowCount, 1);
   assert.equal(users.rows[0]?.email_normalized, "alice@example.com");
-  assert.equal(users.rows[0]?.state, "pending");
+  assert.equal(users.rows[0]?.state, "registered");
   assert.match(
     users.rows[0]?.password_hash ?? "",
     /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/,
@@ -103,109 +86,32 @@ test("registration normalizes email, hashes password, and hides duplicate status
     await verifyPassword(users.rows[0]!.password_hash, "wrong"),
     false,
   );
-  const tokens = await pool.query<{ token_hash: Buffer }>(
-    "SELECT token_hash FROM email_verification_tokens",
+  const tokenTable = await pool.query<{ table_name: string | null }>(
+    "SELECT to_regclass('email_verification_tokens')::text AS table_name",
   );
-  assert.equal(tokens.rows[0]?.token_hash.length, 32);
-  assert.equal(
-    tokens.rows[0]?.token_hash.toString("utf8").includes(mail.sent[0]!.token),
-    false,
-  );
+  assert.equal(tokenTable.rows[0]?.table_name, null);
+  const login = await supertest(app)
+    .post("/auth/login")
+    .set("Origin", origin)
+    .send({ email: "ALICE@example.com", password });
+  assert.equal(login.status, 200);
+  assert.equal(login.body.state, "registered");
 });
 
-test("verification rejects invalid, expired, replaced, and reused tokens", async () => {
-  const { app, mail } = setup();
-  await supertest(app)
-    .post("/auth/register")
-    .set("Origin", origin)
-    .send({ email: "a@example.com", password });
-  const firstToken = mail.sent[0]!.token;
-  const invalid = await supertest(app)
-    .post("/auth/verify-email")
-    .set("Origin", origin)
-    .send({ token: newOpaqueToken() });
-  assert.equal(invalid.status, 400);
-  await pool.query(
-    `UPDATE email_verification_tokens
-     SET created_at = now() - interval '1 hour',
-         expires_at = now() - interval '1 second'`,
-  );
-  const expired = await supertest(app)
-    .post("/auth/verify-email")
-    .set("Origin", origin)
-    .send({ token: firstToken });
-  assert.equal(expired.status, 400);
-  const resend = await supertest(app)
-    .post("/auth/verification-resend")
-    .set("Origin", origin)
-    .send({ email: "A@EXAMPLE.COM" });
-  assert.equal(resend.status, 202);
-  assert.equal(mail.sent.length, 2);
-  const old = await supertest(app)
-    .post("/auth/verify-email")
-    .set("Origin", origin)
-    .send({ token: firstToken });
-  assert.equal(old.status, 400);
-  const secondToken = mail.sent[1]!.token;
-  const valid = await supertest(app)
-    .post("/auth/verify-email")
-    .set("Origin", origin)
-    .send({ token: secondToken });
-  assert.equal(valid.status, 200);
-  assert.deepEqual(valid.body, { state: "verified" });
-  const reused = await supertest(app)
-    .post("/auth/verify-email")
-    .set("Origin", origin)
-    .send({ token: secondToken });
-  assert.equal(reused.status, 400);
-  const noResend = await supertest(app)
-    .post("/auth/verification-resend")
-    .set("Origin", origin)
-    .send({ email: "a@example.com" });
-  assert.equal(noResend.status, 202);
-  assert.equal(mail.sent.length, 2);
-});
-
-test("concurrent verification requests consume a token once", async () => {
-  const { app, mail } = setup();
-  await supertest(app)
-    .post("/auth/register")
-    .set("Origin", origin)
-    .send({ email: "a@example.com", password });
-  const token = mail.sent[0]!.token;
-  const results = await Promise.all([
-    supertest(app)
-      .post("/auth/verify-email")
-      .set("Origin", origin)
-      .send({ token }),
-    supertest(app)
-      .post("/auth/verify-email")
-      .set("Origin", origin)
-      .send({ token }),
-  ]);
-  assert.deepEqual(results.map((result) => result.status).sort(), [200, 400]);
-});
-
-test("login, live state checks, session expiry, and logout", async () => {
-  const { app, mail } = setup();
-  const repository = new AuthRepository(pool);
-  const name = "aegis_session";
+test("sessions persist, expire, and revoke; vault gate still requires key setup", async () => {
+  const { app, repository } = setup();
   app.get(
-    "/test/verified",
-    requireSession(repository, name),
-    requireVerified,
+    "/test/ordinary",
+    requireSession(repository, "aegis_session"),
     (_request, response) => response.sendStatus(204),
   );
   app.get(
     "/test/vault",
-    requireSession(repository, name),
+    requireSession(repository, "aegis_session"),
     requireKeySetupComplete,
     (_request, response) => response.sendStatus(204),
   );
-  await supertest(app)
-    .post("/auth/register")
-    .set("Origin", origin)
-    .send({ email: "a@example.com", password });
+  await register(app);
   const wrong = await supertest(app)
     .post("/auth/login")
     .set("Origin", origin)
@@ -219,17 +125,31 @@ test("login, live state checks, session expiry, and logout", async () => {
   const login = await supertest(app)
     .post("/auth/login")
     .set("Origin", origin)
-    .send({ email: "A@EXAMPLE.COM", password });
+    .send({ email: "a@example.com", password });
   assert.equal(login.status, 200);
-  assert.equal(login.body.state, "pending");
   const setCookie = login.headers["set-cookie"]?.[0] as string;
   assert.match(setCookie, /HttpOnly/);
   assert.match(setCookie, /SameSite=Lax/);
   assert.doesNotMatch(setCookie, /; Secure/);
   const cookie = setCookie.split(";")[0]!;
   assert.equal(
-    (await supertest(app).get("/auth/session").set("Cookie", cookie)).status,
-    200,
+    (await supertest(app).get("/test/ordinary").set("Cookie", cookie)).status,
+    204,
+  );
+  assert.equal(
+    (await supertest(app).get("/test/vault").set("Cookie", cookie)).status,
+    403,
+  );
+  assert.equal(
+    (await supertest(app).get("/test/vault").set("Cookie", cookie)).body.error
+      .code,
+    "KEY_SETUP_REQUIRED",
+  );
+  assert.equal((await supertest(app).get("/test/vault")).status, 401);
+  assert.equal(
+    (await supertest(setup().app).get("/auth/session").set("Cookie", cookie))
+      .body.state,
+    "registered",
   );
   assert.equal(
     (
@@ -239,56 +159,26 @@ test("login, live state checks, session expiry, and logout", async () => {
     ).status,
     401,
   );
-  const secondApp = setup().app;
-  assert.equal(
-    (await supertest(secondApp).get("/auth/session").set("Cookie", cookie))
-      .status,
-    200,
-  );
-  assert.equal(
-    (await supertest(app).get("/test/verified").set("Cookie", cookie)).status,
-    403,
-  );
-  assert.equal(
-    (await supertest(app).get("/test/vault").set("Cookie", cookie)).status,
-    403,
-  );
-  await supertest(app)
-    .post("/auth/verify-email")
-    .set("Origin", origin)
-    .send({ token: mail.sent[0]!.token });
-  assert.equal(
-    (await supertest(app).get("/auth/session").set("Cookie", cookie)).body
-      .state,
-    "verified",
-  );
-  assert.equal(
-    (await supertest(app).get("/test/verified").set("Cookie", cookie)).status,
-    204,
-  );
-  assert.equal(
-    (await supertest(app).get("/test/vault").set("Cookie", cookie)).status,
-    403,
-  );
+  // Only a future key-registration transaction will perform this transition in application code.
   await pool.query("UPDATE users SET state = 'key-setup-complete'");
   assert.equal(
     (await supertest(app).get("/test/vault").set("Cookie", cookie)).status,
     204,
   );
+  await assert.rejects(pool.query("UPDATE users SET state = 'registered'"));
   await pool.query(
-    `UPDATE sessions
-     SET created_at = now() - interval '2 days',
-         expires_at = now() - interval '1 second'`,
+    `UPDATE sessions SET created_at = now() - interval '2 days',
+                         expires_at = now() - interval '1 second'`,
   );
   assert.equal(
     (await supertest(app).get("/auth/session").set("Cookie", cookie)).status,
     401,
   );
-  const secondLogin = await supertest(app)
+  const second = await supertest(app)
     .post("/auth/login")
     .set("Origin", origin)
     .send({ email: "a@example.com", password });
-  const secondCookie = (secondLogin.headers["set-cookie"]?.[0] as string).split(
+  const secondCookie = (second.headers["set-cookie"]?.[0] as string).split(
     ";",
   )[0]!;
   const logout = await supertest(app)
@@ -306,62 +196,83 @@ test("login, live state checks, session expiry, and logout", async () => {
       .status,
     401,
   );
-  const revoked = await pool.query(
-    "SELECT id FROM sessions WHERE revoked_at IS NOT NULL",
+  assert.equal(
+    (await pool.query("SELECT id FROM sessions WHERE revoked_at IS NOT NULL"))
+      .rowCount,
+    1,
   );
-  assert.equal(revoked.rowCount, 1);
 });
 
-test("validation, origin checks, lifecycle constraint, and production cookie", async () => {
+test("old verification routes are gone; validation, Origin, and production cookie remain", async () => {
   const { app } = setup();
-  const malformed = await supertest(app)
-    .post("/auth/register")
-    .set("Origin", origin)
-    .send({ email: "invalid", password });
-  assert.equal(malformed.status, 400);
-  const statusInjection = await supertest(app)
-    .post("/auth/register")
-    .set("Origin", origin)
-    .send({ email: "a@example.com", password, state: "key-setup-complete" });
-  assert.equal(statusInjection.status, 400);
-  const noOrigin = await supertest(app)
-    .post("/auth/register")
-    .send({ email: "a@example.com", password });
-  assert.equal(noOrigin.status, 403);
-  const wrongOrigin = await supertest(app)
-    .post("/auth/register")
-    .set("Origin", "https://attacker.example")
-    .send({ email: "a@example.com", password });
-  assert.equal(wrongOrigin.status, 403);
-  const badJson = await supertest(app)
-    .post("/auth/login")
-    .set("Origin", origin)
-    .set("Content-Type", "application/json")
-    .send("{bad");
-  assert.equal(badJson.status, 400);
-  const unknownRoute = await supertest(app).get("/auth/not-found");
-  assert.equal(unknownRoute.status, 404);
-  assert.deepEqual(unknownRoute.body, {
-    error: { code: "NOT_FOUND", message: "Not found" },
-  });
-  const wrongContentType = await supertest(app)
-    .post("/auth/login")
-    .set("Origin", origin)
-    .set("Content-Type", "text/plain")
-    .send("not JSON");
-  assert.equal(wrongContentType.status, 415);
-  const oversized = await supertest(app)
-    .post("/auth/register")
-    .set("Origin", origin)
-    .send({ email: "a@example.com", password: "x".repeat(9_000) });
-  assert.equal(oversized.status, 413);
-  assert.throws(() =>
-    readConfig({
-      DATABASE_URL: databaseUrl,
-      NODE_ENV: "production",
-      FRONTEND_ORIGIN: "https://vault.example.test",
-      MAIL_PROVIDER: "dev",
-    }),
+  for (const path of ["/auth/verify-email", "/auth/verification-resend"])
+    assert.equal(
+      (await supertest(app).post(path).set("Origin", origin).send({})).status,
+      404,
+    );
+  assert.equal(
+    (
+      await supertest(app)
+        .post("/auth/register")
+        .set("Origin", origin)
+        .send({ email: "invalid", password })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await supertest(app)
+        .post("/auth/register")
+        .set("Origin", origin)
+        .send({ email: "a@example.com", password, state: "key-setup-complete" })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await supertest(app)
+        .post("/auth/register")
+        .send({ email: "a@example.com", password })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await supertest(app)
+        .post("/auth/register")
+        .set("Origin", "https://attacker.example")
+        .send({ email: "a@example.com", password })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await supertest(app)
+        .post("/auth/login")
+        .set("Origin", origin)
+        .set("Content-Type", "text/plain")
+        .send("not JSON")
+    ).status,
+    415,
+  );
+  assert.equal(
+    (
+      await supertest(app)
+        .post("/auth/login")
+        .set("Origin", origin)
+        .set("Content-Type", "application/json")
+        .send("{bad")
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await supertest(app)
+        .post("/auth/register")
+        .set("Origin", origin)
+        .send({ email: "a@example.com", password: "x".repeat(9_000) })
+    ).status,
+    413,
   );
   const production = setup(true);
   await supertest(production.app)
@@ -378,29 +289,21 @@ test("validation, origin checks, lifecycle constraint, and production cookie", a
     /__Host-aegis_session=/,
   );
   assert.match(login.headers["set-cookie"]?.[0] as string, /; Secure/);
-  await assert.rejects(
-    pool.query("UPDATE users SET state = 'key-setup-complete'"),
-  );
 });
 
-test("registration, login, verification, and resend are rate limited", async () => {
+test("registration and login remain rate limited", async () => {
   const { app } = setup();
-  const cases = [
-    { path: "/auth/register", allowed: 5 },
-    { path: "/auth/login", allowed: 10 },
-    { path: "/auth/verify-email", allowed: 10 },
-    { path: "/auth/verification-resend", allowed: 3 },
-  ];
-  for (const item of cases) {
-    for (let index = 0; index < item.allowed; index++) {
-      const response = await supertest(app)
-        .post(item.path)
-        .set("Origin", origin)
-        .send({});
-      assert.equal(response.status, 400);
-    }
+  for (const [path, allowed] of [
+    ["/auth/register", 5],
+    ["/auth/login", 10],
+  ] as const) {
+    for (let index = 0; index < allowed; index++)
+      assert.equal(
+        (await supertest(app).post(path).set("Origin", origin).send({})).status,
+        400,
+      );
     const blocked = await supertest(app)
-      .post(item.path)
+      .post(path)
       .set("Origin", origin)
       .send({});
     assert.equal(blocked.status, 429);
@@ -408,74 +311,69 @@ test("registration, login, verification, and resend are rate limited", async () 
   }
 });
 
-test("development mail adapter writes a private outbox file, never a log", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "aegis-mail-test-"));
-  try {
-    const config = readConfig({
-      DATABASE_URL: databaseUrl,
-      NODE_ENV: "test",
-      FRONTEND_ORIGIN: origin,
-      MAIL_PROVIDER: "dev",
-      DEV_MAIL_DIR: directory,
-    });
-    const provider = createMailProvider(config);
-    const token = newOpaqueToken();
-    await provider.sendVerification("a@example.com", token);
-    const files = await readdir(directory);
-    assert.equal(files.length, 1);
-    const path = join(directory, files[0]!);
-    assert.equal((await stat(path)).mode & 0o777, 0o600);
-    assert.match(await readFile(path, "utf8"), /verify-email#token=/);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("mail failure keeps registration and resend responses generic", async () => {
-  const config = readConfig({
-    DATABASE_URL: databaseUrl,
-    NODE_ENV: "test",
-    FRONTEND_ORIGIN: origin,
-    MAIL_PROVIDER: "dev",
+test("forward migration maps old states and preserves sessions", async () => {
+  const schemaName = `auth_migration_${randomUUID().replace(/-/g, "")}`;
+  await pool.query(`CREATE SCHEMA "${schemaName}"`);
+  const legacyPool = new Pool({
+    connectionString: databaseUrl,
+    options: `-c search_path=${schemaName}`,
   });
-  const repository = new AuthRepository(pool);
-  const service = new AuthService(repository, {
-    async sendVerification() {
-      throw new Error("provider failure");
-    },
-  });
-  const app = createApp(config, repository, service);
-  const messages: string[] = [];
-  const previous = console.error;
-  console.error = (...args: unknown[]) => {
-    messages.push(args.map(String).join(" "));
-  };
   try {
-    const first = await supertest(app)
-      .post("/auth/register")
-      .set("Origin", origin)
-      .send({ email: "a@example.com", password });
-    const duplicate = await supertest(app)
-      .post("/auth/register")
-      .set("Origin", origin)
-      .send({ email: "a@example.com", password });
-    const resend = await supertest(app)
-      .post("/auth/verification-resend")
-      .set("Origin", origin)
-      .send({ email: "a@example.com" });
-    const unknown = await supertest(app)
-      .post("/auth/verification-resend")
-      .set("Origin", origin)
-      .send({ email: "unknown@example.com" });
-    for (const response of [first, duplicate, resend, unknown]) {
-      assert.equal(response.status, 202);
-      assert.deepEqual(response.body, { status: "accepted" });
-    }
-    assert.deepEqual(messages, [
-      "Verification delivery failed",
-      "Verification delivery failed",
-    ]);
+    const legacySql = await readFile(
+      new URL("../migrations/001_auth.sql", import.meta.url),
+      "utf8",
+    );
+    await legacyPool.query(legacySql);
+    await legacyPool.query(
+      `CREATE TABLE schema_migrations (name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`,
+    );
+    await legacyPool.query(
+      "INSERT INTO schema_migrations(name, sha256) VALUES ($1, $2)",
+      ["001_auth.sql", createHash("sha256").update(legacySql).digest("hex")],
+    );
+    const hash = await hashPassword(password);
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    for (const [index, state] of [
+      "pending",
+      "verified",
+      "key-setup-complete",
+    ].entries())
+      await legacyPool.query(
+        "INSERT INTO users(id, email_normalized, password_hash, state) VALUES ($1, $2, $3, $4)",
+        [ids[index], `legacy${index}@example.com`, hash, state],
+      );
+    await legacyPool.query(
+      `INSERT INTO email_verification_tokens(id, user_id, token_hash, expires_at)
+       VALUES ($1, $2, $3, now() + interval '15 minutes')`,
+      [randomUUID(), ids[0], randomBytes(32)],
+    );
+    await legacyPool.query(
+      `INSERT INTO sessions(id, user_id, token_hash, expires_at)
+       VALUES ($1, $2, $3, now() + interval '1 day')`,
+      [randomUUID(), ids[0], randomBytes(32)],
+    );
+    await runMigrations(legacyPool);
+    await runMigrations(legacyPool);
+    const states = await legacyPool.query<{ state: string }>(
+      "SELECT state FROM users ORDER BY email_normalized",
+    );
+    assert.deepEqual(
+      states.rows.map((row) => row.state),
+      ["registered", "registered", "key-setup-complete"],
+    );
+    assert.equal(
+      (await legacyPool.query("SELECT id FROM sessions")).rowCount,
+      1,
+    );
+    const removed = await legacyPool.query<{ table_name: string | null }>(
+      "SELECT to_regclass('email_verification_tokens')::text AS table_name",
+    );
+    assert.equal(removed.rows[0]?.table_name, null);
+    await assert.rejects(
+      legacyPool.query("UPDATE users SET state = 'pending'"),
+    );
   } finally {
-    console.error = previous;
+    await legacyPool.end();
+    await pool.query(`DROP SCHEMA "${schemaName}" CASCADE`);
   }
 });

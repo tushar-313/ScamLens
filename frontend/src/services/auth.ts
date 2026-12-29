@@ -1,4 +1,4 @@
-export type AccountState = "pending" | "verified" | "key-setup-complete";
+export type AccountState = "registered" | "key-setup-complete";
 
 export interface AccountSession {
   userId: string;
@@ -47,10 +47,6 @@ export class AuthApiError extends Error {
 export const authApi = {
   register: (email: string, password: string) =>
     request<{ status: "accepted" }>("/auth/register", { email, password }),
-  resend: (email: string) =>
-    request<{ status: "accepted" }>("/auth/verification-resend", { email }),
-  verifyEmail: (token: string) =>
-    request<{ state: "verified" }>("/auth/verify-email", { token }),
   login: (email: string, password: string) =>
     request<AccountSession>("/auth/login", { email, password }),
   session: () => request<AccountSession>("/auth/session"),

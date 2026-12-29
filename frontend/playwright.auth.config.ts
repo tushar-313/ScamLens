@@ -18,6 +18,7 @@ export default defineConfig({
   webServer: [
     {
       command: "npm run dev -- --port 4174 --strictPort",
+      env: { VITE_API_BASE_URL: "http://127.0.0.1:4311" },
       url: "http://127.0.0.1:4174/",
       reuseExistingServer: false,
     },
@@ -28,12 +29,10 @@ export default defineConfig({
         DATABASE_URL: databaseUrl,
         NODE_ENV: "test",
         HOST: "127.0.0.1",
-        PORT: "3001",
+        PORT: "4311",
         FRONTEND_ORIGIN: "http://127.0.0.1:4174",
-        MAIL_PROVIDER: "dev",
-        DEV_MAIL_DIR: ".dev-mail",
       },
-      url: "http://127.0.0.1:3001/health",
+      url: "http://127.0.0.1:4311/health",
       reuseExistingServer: false,
     },
   ],
