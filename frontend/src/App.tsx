@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import ArchitectureView from "./features/architecture/ArchitectureView";
-import AuthPanel from "./features/auth/AuthPanel";
 import TrustAssistant from "./features/trust/TrustAssistant";
+import VaultPanel from "./features/vault/VaultPanel";
 import { trustApi, type TrustStatus } from "./services/trust";
 
 type Tab = "trust" | "vault" | "architecture";
@@ -81,14 +81,11 @@ export default function App() {
           <TrustAssistant status={status} onSealToVault={handleSealToVault} />
         )}
         {tab === "vault" && (
-          <div className="space-y-4">
-            {vaultDraft && (
-              <div className="rounded-lg border border-aegis-gold/40 bg-aegis-gold/10 px-4 py-3 text-xs text-aegis-gold-soft">
-                Ready to seal report: <strong>{vaultDraft.title}</strong>
-              </div>
-            )}
-            <AuthPanel />
-          </div>
+          <VaultPanel
+            draft={vaultDraft}
+            onClearDraft={() => setVaultDraft(null)}
+            status={status}
+          />
         )}
         {tab === "architecture" && <ArchitectureView />}
       </main>
