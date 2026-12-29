@@ -144,4 +144,52 @@ test("trust routes work statelessly without PostgreSQL", async () => {
   assert.equal(scanRes.body.risk_score, 78);
   assert.equal(scanRes.body.gateway.engineStatus, "ok");
   assert.equal(scanRes.body.gateway.databaseConnected, false);
+  assert.equal(scanRes.body.community_matches[0].matched, true);
+  assert.equal(scanRes.body.community_matches[0].status, "community_verified");
+
+  // Community lookup + report round-trip using privacy-preserving SHA3-256 hash
+  const lookupBefore = await request(app)
+    .post("/trust/community/lookup")
+    .set("Origin", ORIGIN)
+    .set("Content-Type", "application/json")
+    .send({ indicator: "https://new-scam-shop.xyz/checkout" });
+  assert.equal(lookupBefore.status, 200);
+  assert.equal(lookupBefore.body.matched, false);
+
+  const reportRes = await request(app)
+    .post("/trust/community/report")
+    .set("Origin", ORIGIN)
+    .set("Content-Type", "application/json")
+    .send({
+      indicator: "https://new-scam-shop.xyz/checkout",
+      category: "fake_ecommerce",
+      note: "Took prepaid UPI and never shipped",
+    });
+  assert.equal(reportRes.status, 201);
+  assert.equal(reportRes.body.record.reportCount, 1);
+
+  const lookupAfter = await request(app)
+    .post("/trust/community/lookup")
+    .set("Origin", ORIGIN)
+    .set("Content-Type", "application/json")
+    .send({ indicator: "new-scam-shop.xyz" });
+  assert.equal(lookupAfter.status, 200);
+  assert.equal(lookupAfter.body.matched, true);
+  assert.equal(lookupAfter.body.status, "community_reported");
+
+  // Chrome extension origin allowed on /trust/* but denied on /auth/*
+  const extTrust = await request(app)
+    .get("/trust/community")
+    .set("Origin", "chrome-extension://abcdefghijklmnop");
+  assert.equal(extTrust.status, 200);
+  assert.equal(
+    extTrust.headers["access-control-allow-origin"],
+    "chrome-extension://abcdefghijklmnop",
+  );
+  assert.equal(extTrust.headers["access-control-allow-credentials"], undefined);
+
+  const extAuth = await request(app)
+    .get("/auth/session")
+    .set("Origin", "chrome-extension://abcdefghijklmnop");
+  assert.equal(extAuth.status, 403);
 });

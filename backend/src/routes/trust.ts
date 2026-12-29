@@ -4,6 +4,10 @@ import { z } from "zod";
 import type { AppConfig } from "../config/env.js";
 import { HttpError } from "../middleware/errors.js";
 import {
+  CommunityTrustStore,
+  type CommunityArchetype,
+} from "../trust/community-store.js";
+import {
   callAnalyzeEngine,
   FALLBACK_SAMPLES,
   fetchEngineHealth,
@@ -11,10 +15,19 @@ import {
 import { extractMediaSignal } from "../trust/media-signals.js";
 import { analyzeUrlSignals, collectUrls } from "../trust/url-signals.js";
 
+const archetypeEnum = z.enum([
+  "phishing_impersonation",
+  "investment_crypto",
+  "fake_ecommerce",
+  "job_task_scam",
+  "ato_bec",
+]);
+
 const analyzeSchema = z.strictObject({
   text: z.string().max(20_000).default(""),
   url: z.string().max(2_048).optional(),
   context: z.string().max(1_000).optional(),
+  source_channel: z.enum(["web", "sms", "qr", "extension", "email"]).optional(),
   media: z
     .strictObject({
       base64_data: z.string().min(1).max(7_200_000),
@@ -22,6 +35,16 @@ const analyzeSchema = z.strictObject({
       file_name: z.string().max(160).optional(),
     })
     .optional(),
+});
+
+const communityLookupSchema = z.strictObject({
+  indicator: z.string().min(1).max(2_048),
+});
+
+const communityReportSchema = z.strictObject({
+  indicator: z.string().min(1).max(2_048),
+  category: archetypeEnum,
+  note: z.string().max(200).optional(),
 });
 
 const jsonOnly: RequestHandler = (request, _response, next) => {
@@ -35,6 +58,7 @@ const jsonOnly: RequestHandler = (request, _response, next) => {
 export interface TrustRouterOptions {
   databaseConnected: boolean;
   fetchImpl?: typeof fetch;
+  communityStore?: CommunityTrustStore;
 }
 
 export function createTrustRouter(
@@ -43,6 +67,7 @@ export function createTrustRouter(
 ): Router {
   const router = Router();
   const fetchImpl = options.fetchImpl ?? fetch;
+  const community = options.communityStore ?? new CommunityTrustStore();
 
   const analyzeLimiter = rateLimit({
     windowMs: 60_000,
@@ -53,6 +78,19 @@ export function createTrustRouter(
       error: {
         code: "RATE_LIMITED",
         message: "Too many scan requests. Please wait a moment.",
+      },
+    },
+  });
+
+  const reportLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: {
+        code: "RATE_LIMITED",
+        message: "Too many community reports submitted. Try again shortly.",
       },
     },
   });
@@ -73,6 +111,48 @@ export function createTrustRouter(
   router.get("/samples", (_request, response) => {
     response.json({ samples: FALLBACK_SAMPLES });
   });
+
+  router.get("/community", (_request, response) => {
+    response.json(community.summary());
+  });
+
+  router.post(
+    "/community/lookup",
+    jsonOnly,
+    express.json({ limit: "8kb", strict: true }),
+    (request, response, next) => {
+      const parsed = communityLookupSchema.safeParse(request.body);
+      if (!parsed.success) {
+        next(new HttpError(400, "INVALID_REQUEST", "Invalid lookup request"));
+        return;
+      }
+      response.json(community.lookup(parsed.data.indicator));
+    },
+  );
+
+  router.post(
+    "/community/report",
+    reportLimiter,
+    jsonOnly,
+    express.json({ limit: "8kb", strict: true }),
+    (request, response, next) => {
+      const parsed = communityReportSchema.safeParse(request.body);
+      if (!parsed.success) {
+        next(new HttpError(400, "INVALID_REQUEST", "Invalid report payload"));
+        return;
+      }
+      try {
+        const record = community.report({
+          indicator: parsed.data.indicator,
+          category: parsed.data.category as CommunityArchetype,
+          note: parsed.data.note,
+        });
+        response.status(201).json({ record });
+      } catch {
+        next(new HttpError(400, "INVALID_INDICATOR", "Invalid indicator"));
+      }
+    },
+  );
 
   router.post(
     "/analyze",
@@ -101,7 +181,9 @@ export function createTrustRouter(
       }
 
       void (async () => {
-        const urls = collectUrls(input.text, input.url);
+        const urls = collectUrls(input.text, input.url).filter(
+          (u) => !u.toLowerCase().startsWith("upi://"),
+        );
         const urlSignals = await analyzeUrlSignals(urls, {
           enableRdap: config.ENABLE_RDAP_LOOKUP,
           fetchImpl,
@@ -126,6 +208,7 @@ export function createTrustRouter(
             text: input.text,
             url: input.url,
             context: input.context,
+            source_channel: input.source_channel,
             url_signals: urlSignals,
             media_signal: mediaSignal,
             media: input.media,
@@ -133,8 +216,18 @@ export function createTrustRouter(
           fetchImpl,
         );
 
+        // Gather URL + UPI indicators for privacy-preserving SHA3-256 community lookup
+        const indicators: string[] = [...urls];
+        if (input.url && input.url.toLowerCase().startsWith("upi://")) {
+          indicators.push(input.url);
+        }
+        const upiMatches = input.text.match(/upi:\/\/pay\?[^\s<>'"]+/gi) ?? [];
+        indicators.push(...upiMatches);
+        const communityMatches = community.lookupMany(indicators);
+
         response.json({
           ...result,
+          community_matches: communityMatches,
           gateway: {
             engineStatus,
             databaseConnected: options.databaseConnected,

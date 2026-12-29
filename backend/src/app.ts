@@ -47,13 +47,18 @@ export function createApp(
     if (request.path.startsWith("/auth") || request.path.startsWith("/vault"))
       response.setHeader("Cache-Control", "no-store");
     const origin = request.get("Origin");
-    if (origin && origin !== config.FRONTEND_ORIGIN) {
+    const isExtensionTrustRequest =
+      Boolean(origin?.startsWith("chrome-extension://")) &&
+      request.path.startsWith("/trust");
+    if (origin && origin !== config.FRONTEND_ORIGIN && !isExtensionTrustRequest) {
       sendError(response, 403, "ORIGIN_DENIED", "Origin not allowed");
       return;
     }
     if (origin) {
       response.setHeader("Access-Control-Allow-Origin", origin);
-      response.setHeader("Access-Control-Allow-Credentials", "true");
+      if (!isExtensionTrustRequest) {
+        response.setHeader("Access-Control-Allow-Credentials", "true");
+      }
       response.setHeader("Access-Control-Allow-Headers", "Content-Type");
       response.setHeader(
         "Access-Control-Allow-Methods",

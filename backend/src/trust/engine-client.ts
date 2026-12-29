@@ -13,39 +13,52 @@ export interface DemoSample {
 
 export const FALLBACK_SAMPLES: DemoSample[] = [
   {
-    id: "kyc-phishing",
-    title: "Urgent Bank KYC SMS",
-    kind: "Scam + URL",
-    description:
-      "Classic urgency + impersonation + credential harvest + lookalike domain.",
-    text: "FINAL NOTICE: Your HDFC Bank KYC expired today! Your account will be suspended within 2 hours. Verify your identity and enter your OTP immediately at https://hdfc-kyc-verify.support/login?update=1 Do not tell anyone or call branch staff until verification completes.",
+    id: "phishing-kyc",
+    title: "1. Bank KYC Phishing SMS",
+    kind: "Phishing & Impersonation",
+    description: "Urgency + OTP harvest + lookalike domain.",
+    text: "FINAL NOTICE: Your HDFC Bank KYC expired today! Your account will be suspended within 2 hours. Verify your identity and enter your OTP immediately at https://hdfc-kyc-verify.support/login?update=1 Do not tell anyone or call branch staff.",
     url: "https://hdfc-kyc-verify.support/login?update=1",
   },
   {
-    id: "crypto-lookalike",
-    title: "Lookalike Crypto Claim Link",
-    kind: "Phishing URL",
-    description: "Brand spoofing with financial lure and seed-phrase ask.",
-    text: "Guaranteed return! Claim your unclaimed refund in USDT — connect your wallet with your 12-word recovery phrase on the portal below. DM me on Telegram for VIP access.",
+    id: "investment-crypto",
+    title: "2. Guaranteed Crypto Return",
+    kind: "Investment & Crypto Fraud",
+    description: "Unrealistic daily ROI + wallet connect drain.",
+    text: "Join our VIP trading group! 25% daily return — guaranteed profit, risk-free trading in USDT. Connect your wallet for the airdrop claim and share your 12-word recovery phrase to unlock your withdrawal.",
     url: "http://binance-airdrop-claim.xyz/wallet/verify",
   },
   {
-    id: "ambiguous-claim",
-    title: "Viral Unsourced Health Claim",
-    kind: "Misinformation / High Uncertainty",
-    description:
-      "Shows how AEGIS separates unverified claims from proven scams with wide uncertainty bounds.",
-    text: "According to a leaked study, 92% of doctors say this miracle cure reverses memory loss in 3 days! Mainstream media won't tell you this — share before they delete it.",
-    url: "",
+    id: "fake-ecommerce",
+    title: "3. Fake Flash-Sale Store",
+    kind: "Fake E-Commerce",
+    description: "90% off copycat storefront + prepaid-only demand.",
+    text: "Clearance sale - today only! 92% OFF — iPhone 16 for ₹2999! Only 2 left in stock. COD not available, prepaid only with no returns or refunds. Pay directly to UPI or buy gift cards.",
+    url: "https://amazon-clearance-deals.shop/checkout",
   },
   {
-    id: "benign-notice",
-    title: "Normal Campus Event Notice",
-    kind: "Low-Risk Baseline",
-    description:
-      "Baseline contrast showing low-risk output while still noting limitations.",
-    text: "Hey team, reminder that the CodeSolstice '26 demo rehearsal is in Room 204 at 4:00 PM today. Bring your laptop chargers and updated slide PDFs.",
-    url: "https://github.com",
+    id: "job-task-scam",
+    title: "4. Telegram Paid-Task Trap",
+    kind: "Job & Task Scam",
+    description: "Easy daily-pay lure + upfront task recharge fee.",
+    text: "Work from home, no experience needed! Earn ₹5,000 per day — like YouTube videos and rate hotels on Telegram. Pay a refundable registration fee to unlock your prepaid task and withdraw salary commission.",
+    url: "https://vip-daily-tasks-hr.top/bonus",
+  },
+  {
+    id: "ato-bec",
+    title: "5. Vendor Invoice Reroute (BEC)",
+    kind: "ATO & BEC",
+    description: "Urgent bank-detail swap from spoofed executive.",
+    text: "Are you at your desk? - CFO. Please process this wire today for the overdue invoice. Use our updated bank details / new beneficiary account immediately and keep this confidential.",
+    url: "https://accounts-invoice-portal.click/invoice",
+  },
+  {
+    id: "quishing-upi",
+    title: "6. UPI Refund QR (Quishing)",
+    kind: "Quishing + UPI",
+    description: "Deceptive 'receive cashback' UPI payment intent.",
+    text: "Scan this QR code right away to receive your ₹2,500 cashback refund directly to your bank!",
+    url: "upi://pay?pa=refund-desk@ybl&pn=Cashback%20Refund%20Team&am=7500&tn=Claim%20Instant%20Refund",
   },
 ];
 
@@ -53,6 +66,7 @@ export interface EnginePayload {
   text: string;
   url?: string;
   context?: string;
+  source_channel?: "web" | "sms" | "qr" | "extension" | "email";
   url_signals: UrlSignal[];
   media_signal?: MediaSignal;
   media?: {
