@@ -18,6 +18,7 @@ import {
   requireKeySetupComplete,
   requireSession,
 } from "../src/middleware/authorization.js";
+import { VaultKeySetRepository } from "../src/vault/keyset-repository.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl || !new URL(databaseUrl).pathname.endsWith("_test"))
@@ -34,7 +35,16 @@ function setup(production = false) {
   });
   const repository = new AuthRepository(pool);
   const service = new AuthService(repository);
-  return { app: createApp(config, repository, service), config, repository };
+  return {
+    app: createApp(
+      config,
+      repository,
+      service,
+      new VaultKeySetRepository(pool),
+    ),
+    config,
+    repository,
+  };
 }
 
 async function register(
@@ -159,7 +169,7 @@ test("sessions persist, expire, and revoke; vault gate still requires key setup"
     ).status,
     401,
   );
-  // Only a future key-registration transaction will perform this transition in application code.
+  // Exercise the existing gate directly; key-set transaction tests cover the transition.
   await pool.query("UPDATE users SET state = 'key-setup-complete'");
   assert.equal(
     (await supertest(app).get("/test/vault").set("Cookie", cookie)).status,

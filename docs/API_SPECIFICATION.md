@@ -1,12 +1,12 @@
-# API specification — authentication without email verification
+# API specification — authentication and initial vault key management
 
-**Implemented:** backend and AI `GET /health`; `POST /auth/register`, `POST /auth/login`, `GET /auth/session`, and `POST /auth/logout`; PostgreSQL accounts and sessions; browser account view. **Planned:** key registration and vault-record endpoints below. The browser cryptographic foundation remains isolated from the API. [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md) defines the v1 bytes.
+**Implemented:** backend and AI `GET /health`; `POST /auth/register`, `POST /auth/login`, `GET /auth/session`, and `POST /auth/logout`; `POST /vault/keyset` and `GET /vault/keyset`; PostgreSQL accounts, sessions, and initial key sets; browser account view. **Planned:** key-management UI, recovery-envelope rotation, and vault-record endpoints below. The browser cryptographic foundation remains isolated from the API. [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md) defines the v1 bytes.
 
 ## Authentication transport and enforcement
 
-The API accepts JSON with an 8 KiB body limit. Request objects reject unknown fields. Errors use `{ "error": { "code": "...", "message": "..." } }` and never echo passwords or cookies. Unsafe methods require JSON and an exact configured `Origin`; credentialed CORS allows only that origin. Production must provide HTTPS. Login sets an opaque 32-byte random token encoded as canonical unpadded base64url in a `Secure; HttpOnly; SameSite=Lax; Path=/` `__Host-aegis_session` cookie. Loopback development uses a non-Secure `aegis_session` cookie. Only SHA-256 session-token hashes are stored. Sessions last 24 hours and are checked against PostgreSQL for expiry, revocation, and current account state on every request. Registration and login have per-IP limits of 5 and 10 attempts per 15 minutes; the current limiter is process-local.
+The API accepts JSON with an 8 KiB body limit except `POST /vault/keyset`, which has a route-scoped 32 KiB limit for base64url-expanded data. Request objects reject unknown fields. Errors use `{ "error": { "code": "...", "message": "..." } }` and never echo passwords or cookies. Unsafe methods require JSON and an exact configured `Origin`; credentialed CORS allows only that origin. Production must provide HTTPS. Login sets an opaque 32-byte random token encoded as canonical unpadded base64url in a `Secure; HttpOnly; SameSite=Lax; Path=/` `__Host-aegis_session` cookie. Loopback development uses a non-Secure `aegis_session` cookie. Only SHA-256 session-token hashes are stored. Sessions last 24 hours and are checked against PostgreSQL for expiry, revocation, and current account state on every request. Registration and login have per-IP limits of 5 and 10 attempts per 15 minutes; the current limiter is process-local.
 
-Registration creates a `registered` account immediately. No email ownership check or verification token exists. The only permitted lifecycle transition is `registered` → `key-setup-complete`, reserved for a future atomic key-registration transaction. `requireSession` permits ordinary authenticated routes; `requireKeySetupComplete` must gate every future vault route. Login authenticates the account password and **never** unlocks vault keys. No client endpoint can change account state.
+Registration creates a `registered` account immediately. No email ownership check or verification token exists. The only permitted lifecycle transition is `registered` → `key-setup-complete`, performed atomically with initial key-set insertion. `requireSession` permits ordinary authenticated routes; `requireKeySetupComplete` gates key-set retrieval and must gate future record routes. Login authenticates the account password and **never** unlocks vault keys. No client endpoint can directly change account state.
 
 ## Implemented account endpoints
 
@@ -21,15 +21,39 @@ Removed routes `POST /auth/verify-email` and `POST /auth/verification-resend` re
 
 Authentication errors include `400 INVALID_REQUEST`, `401 INVALID_CREDENTIALS` or `UNAUTHENTICATED`, `403 ORIGIN_REQUIRED` or `ORIGIN_DENIED`, `404 NOT_FOUND`, `413 PAYLOAD_TOO_LARGE`, `415 JSON_REQUIRED`, and `429 RATE_LIMITED`; unexpected errors return generic `500 INTERNAL_ERROR`. Future vault routes use `403 KEY_SETUP_REQUIRED` until the account has completed key setup. The browser uses `credentials: "include"` and stores no password or session token in localStorage. Production requires a correctly configured trusted reverse proxy if `TRUST_PROXY_HOPS` is nonzero; a shared rate-limit store is needed for multiple API replicas.
 
-## Planned key endpoints
+## Implemented initial key-set endpoints
 
-| Method / path                 | Request                                                                                                                                | Success response                                                                                     | Required state / behavior                                                                                                                                                                                                          |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /keys`                  | `{ keySetId, schemaVersion: 1, kemPublicKey, dsaPublicKey, fingerprintSha3_256, recoveryEnvelope: { salt, nonce, ciphertextAndTag } }` | `201 { keySetId, fingerprintSha3_256, state: "key-setup-complete" }`                                 | `registered` session; atomically insert public keys and encrypted private-key bundle, then change state.                                                                                                                           |
-| `GET /keys`                   | none                                                                                                                                   | `200 { keySetId, schemaVersion, kemPublicKey, dsaPublicKey, fingerprintSha3_256, recoveryEnvelope }` | `key-setup-complete` session; browser locally unlocks and compares keys.                                                                                                                                                           |
-| `PUT /keys/recovery-envelope` | `{ schemaVersion: 1, recoveryEnvelope, expectedUpdatedAt, signature }`                                                                 | `200 { updatedAt }`                                                                                  | `key-setup-complete` session; verify signature over deterministic CBOR of `["AV-phrase-rotate-v1", 1, userIdBytes, keySetIdBytes, fingerprintBytes, expectedUpdatedAt, newSalt, newNonce, newCiphertextAndTag]`; compare-and-swap. |
+`POST /vault/keyset` requires an active session and JSON with exactly these fields:
 
-The server never receives the BIP-39 phrase or its original 32 entropy bytes. Phrase confirmation happens locally before planned `POST /keys`. If setup stops, the account remains `registered` and new keys and recovery entropy must be generated on retry. There is no server-side phrase recovery endpoint.
+```json
+{
+  "schemaVersion": 1,
+  "keySetId": "canonical-lowercase-uuid",
+  "kemPublicKey": "base64url",
+  "dsaPublicKey": "base64url",
+  "fingerprintSha3_256": "base64url",
+  "recoveryEnvelope": {
+    "schemaVersion": 1,
+    "keySetId": "canonical-lowercase-uuid",
+    "fingerprintSha3_256": "base64url",
+    "salt": "base64url",
+    "nonce": "base64url",
+    "ciphertextAndTag": "base64url"
+  }
+}
+```
+
+Every binary value is canonical **unpadded** base64url. `keySetId` is lowercase canonical UUID text, and both copies must match exactly. `schemaVersion` must be 1 in both places. The backend decodes exact 1,184-byte ML-KEM and 1,952-byte ML-DSA public keys, exact 32-byte fingerprint and salt, exact 12-byte nonce, and 16–12,288-byte recovery ciphertext including its GCM tag. It recomputes `SHA3-256(CBOR(["AV-keyset-v1", kemPublicKey, dsaPublicKey]))` and requires both fingerprint fields to match. It never accepts `userId` in the body; ownership comes from the session. On success it inserts one immutable initial key-set row and transitions `registered` → `key-setup-complete` in one transaction, returning `201 { keySetId, fingerprintSha3_256, state: "key-setup-complete" }`. A repeat or concurrent registration returns `409 KEY_SETUP_CONFLICT` without replacing the row.
+
+`GET /vault/keyset` requires a `key-setup-complete` session and returns `200` with the complete POST object plus `createdAt` (ISO UTC text). Both routes send `Cache-Control: no-store`. A registered account receives `403 KEY_SETUP_REQUIRED` on GET. A historical `key-setup-complete` account with no row receives `409 KEYSET_UNAVAILABLE`; the API neither downgrades that account nor invents keys. POST also returns `409 KEY_SETUP_CONFLICT` for that state. Operational remediation for such accounts is a separate decision.
+
+Key-set errors use the shared error shape: malformed/unsupported/inconsistent fields `400 INVALID_REQUEST`, missing/expired session `401 UNAUTHENTICATED`, duplicate/state conflict `409 KEY_SETUP_CONFLICT`, oversized JSON `413 PAYLOAD_TOO_LARGE`, and wrong content type `415 JSON_REQUIRED`. The backend treats `ciphertextAndTag` as opaque: fingerprint checks do not prove that it decrypts to a valid matching private bundle. Browser unlock must authenticate and validate it locally.
+
+The server never receives the BIP-39 phrase or its original 32 entropy bytes. Phrase confirmation happens locally before `POST /vault/keyset`. If setup stops before the POST succeeds, the account remains `registered` and the browser should generate new entropy and keys when retrying. There is no server-side phrase recovery endpoint.
+
+## Planned recovery-envelope rotation
+
+`PUT /vault/keyset/recovery-envelope` is **not implemented**. A future design must verify the signature over deterministic CBOR of `["AV-phrase-rotate-v1", 1, userIdBytes, keySetIdBytes, fingerprintBytes, expectedUpdatedAt, newSalt, newNonce, newCiphertextAndTag]` and use compare-and-swap. No rotation request is accepted by the current API.
 
 ## Record envelope and routes
 

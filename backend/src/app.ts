@@ -4,11 +4,14 @@ import type { AuthRepository } from "./auth/repository.js";
 import type { AuthService } from "./auth/service.js";
 import { errorHandler, sendError } from "./middleware/errors.js";
 import { createAuthRouter } from "./routes/auth.js";
+import { createVaultKeySetRouter } from "./routes/vault-keyset.js";
+import type { VaultKeySetRepository } from "./vault/keyset-repository.js";
 
 export function createApp(
   config: AppConfig,
   repository: AuthRepository,
   service: AuthService,
+  keySetRepository: VaultKeySetRepository,
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -16,7 +19,7 @@ export function createApp(
   app.use((request, response, next) => {
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Referrer-Policy", "no-referrer");
-    if (request.path.startsWith("/auth"))
+    if (request.path.startsWith("/auth") || request.path === "/vault/keyset")
       response.setHeader("Cache-Control", "no-store");
     const origin = request.get("Origin");
     if (origin && origin !== config.FRONTEND_ORIGIN) {
@@ -40,6 +43,10 @@ export function createApp(
     }
     next();
   });
+  app.use(
+    "/vault",
+    createVaultKeySetRouter(config, repository, keySetRepository),
+  );
   app.use(express.json({ limit: "8kb", strict: true }));
   app.get("/health", (_request, response) =>
     response.json({ status: "ok", service: "backend" }),

@@ -6,6 +6,7 @@ import { AuthRepository } from "./auth/repository.js";
 import { AuthService } from "./auth/service.js";
 import { readConfig } from "./config/env.js";
 import { runMigrations } from "./db/migrations.js";
+import { VaultKeySetRepository } from "./vault/keyset-repository.js";
 
 config({ path: new URL("../.env", import.meta.url) });
 const settings = readConfig();
@@ -16,7 +17,8 @@ try {
   await getDummyVerifier();
   const repository = new AuthRepository(pool);
   const service = new AuthService(repository);
-  const app = createApp(settings, repository, service);
+  const keySetRepository = new VaultKeySetRepository(pool);
+  const app = createApp(settings, repository, service, keySetRepository);
   app.listen(settings.PORT, settings.HOST, () =>
     console.info(`Backend listening on ${settings.HOST}:${settings.PORT}`),
   );
