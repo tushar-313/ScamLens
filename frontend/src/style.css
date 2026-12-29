@@ -139,6 +139,52 @@
   border-radius: 0.75rem;
 }
 
+.landing-card {
+  border: 1px solid var(--aegis-border);
+  background-color: var(--aegis-panel);
+  border-radius: 1rem;
+  box-shadow: 0 12px 40px -16px rgba(9, 9, 11, 0.08);
+}
+
+[data-theme="dark"] .landing-card {
+  box-shadow: 0 16px 48px -16px rgba(0, 0, 0, 0.55);
+}
+
+.ui-btn-ink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  background-color: #111113;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.625rem 1.125rem;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    transform 120ms ease;
+}
+
+.ui-btn-ink:hover {
+  background-color: #27272a;
+}
+
+.ui-btn-ink:active {
+  transform: translateY(1px);
+}
+
+[data-theme="dark"] .ui-btn-ink {
+  background-color: #f4f4f5;
+  color: #09090b;
+}
+
+[data-theme="dark"] .ui-btn-ink:hover {
+  background-color: #ffffff;
+}
+
 .ui-label {
   display: block;
   font-size: 0.8125rem;

@@ -1,7 +1,8 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { MoonIcon, ShieldIcon, SunIcon } from "./components/Icons";
+import { MoonIcon, SunIcon } from "./components/Icons";
 import ArchitectureView from "./features/architecture/ArchitectureView";
+import LandingPage from "./features/landing/LandingPage";
 import CommunityLookupPanel from "./features/trust/CommunityLookupPanel";
 import TrustAssistant from "./features/trust/TrustAssistant";
 import VaultPanel from "./features/vault/VaultPanel";
@@ -11,7 +12,8 @@ import {
   type TrustStatus,
 } from "./services/trust";
 
-type Tab = "trust" | "community" | "vault" | "architecture";
+type View = "landing" | "trust" | "community" | "vault" | "architecture";
+type WorkspaceTab = Exclude<View, "landing">;
 type Theme = "light" | "dark";
 
 export interface VaultDraft {
@@ -19,7 +21,7 @@ export interface VaultDraft {
   body: string;
 }
 
-const NAV_ITEMS: Array<{ id: Tab; label: string }> = [
+const NAV_ITEMS: Array<{ id: WorkspaceTab; label: string }> = [
   { id: "trust", label: "Scanner" },
   { id: "community", label: "Community Lookup" },
   { id: "vault", label: "PQC Vault" },
@@ -41,7 +43,7 @@ function readInitialTheme(): Theme {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("trust");
+  const [view, setView] = useState<View>("landing");
   const [theme, setTheme] = useState<Theme>(readInitialTheme);
   const [status, setStatus] = useState<TrustStatus | null>(null);
   const [vaultDraft, setVaultDraft] = useState<VaultDraft | null>(null);
@@ -77,7 +79,7 @@ export default function App() {
       return;
     }
 
-    // Expand cleanly from the top-right toggle position toward bottom-left.
+    // Expand diagonally from the top-right toggle position toward bottom-left.
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.round(rect.left + rect.width / 2);
     const y = Math.round(rect.top + rect.height / 2);
@@ -110,18 +112,22 @@ export default function App() {
     });
   }
 
+  function openWorkspace(tab: WorkspaceTab = "trust") {
+    setView(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function handleSealToVault(draft: VaultDraft) {
     setVaultDraft(draft);
-    setTab("vault");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    openWorkspace("vault");
   }
 
   function handleExportProof(result: TrustAnalysisResult) {
     setProofSource(result);
-    setTab("vault");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    openWorkspace("vault");
   }
 
+  const isLanding = view === "landing";
   const engineOnline = Boolean(status?.aiEngine.reachable);
 
   return (
@@ -130,55 +136,62 @@ export default function App() {
         className="sticky top-0 z-20 border-b border-aegis-border backdrop-blur-sm"
         style={{ backgroundColor: "var(--aegis-header-bg)" }}
       >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
           <button
             type="button"
-            onClick={() => setTab("trust")}
-            className="flex items-center gap-2.5 rounded-md py-0.5 text-left"
+            onClick={() => {
+              setView("landing");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="flex cursor-pointer items-baseline gap-2 rounded-md py-0.5 text-left"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-aegis-gold/30 bg-[var(--aegis-gold-tint)] text-aegis-gold">
-              <ShieldIcon width={17} height={17} />
+            <span className="text-[17px] font-bold tracking-tight text-aegis-text">
+              Aegis
             </span>
-            <span className="text-[15px] font-semibold tracking-tight text-aegis-text">
-              Aegis Trust
+            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-aegis-muted">
+              Trust
             </span>
           </button>
 
-          <nav
-            aria-label="Primary"
-            className="flex flex-wrap items-center gap-1"
-          >
-            {NAV_ITEMS.map((item) => {
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => setTab(item.id)}
-                  className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition ${
-                    active
-                      ? "bg-[var(--aegis-gold-tint)] text-aegis-gold-soft"
-                      : "text-aegis-secondary hover:bg-aegis-panel-2 hover:text-aegis-text"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
+          {!isLanding && (
+            <nav
+              aria-label="Primary"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {NAV_ITEMS.map((item) => {
+                const active = view === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setView(item.id)}
+                    className={`cursor-pointer rounded-md px-3 py-1.5 text-[13px] font-medium transition ${
+                      active
+                        ? "bg-[var(--aegis-gold-tint)] text-aegis-gold-soft"
+                        : "text-aegis-secondary hover:bg-aegis-panel-2 hover:text-aegis-text"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 sm:flex">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  engineOnline ? "bg-emerald-500" : "bg-amber-500"
-                }`}
-              />
-              <span className="text-xs text-aegis-muted">
-                {engineOnline ? "Engine online" : "Engine offline"}
-              </span>
-            </div>
+            {!isLanding && (
+              <div className="hidden items-center gap-2 sm:flex">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    engineOnline ? "bg-emerald-500" : "bg-amber-500"
+                  }`}
+                />
+                <span className="text-xs text-aegis-muted">
+                  {engineOnline ? "Engine online" : "Engine offline"}
+                </span>
+              </div>
+            )}
 
             <button
               type="button"
@@ -201,28 +214,44 @@ export default function App() {
                 <SunIcon width={15} height={15} />
               )}
             </button>
+
+            {isLanding && (
+              <button
+                type="button"
+                onClick={() => openWorkspace("trust")}
+                className="ui-btn-ink py-2 text-[13px]"
+              >
+                Open workspace
+              </button>
+            )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 md:py-10">
-        {tab === "trust" && (
-          <TrustAssistant
-            status={status}
-            onSealToVault={handleSealToVault}
-            onExportProof={handleExportProof}
-          />
+      <main className="flex-1">
+        {isLanding ? (
+          <LandingPage status={status} onOpenWorkspace={openWorkspace} />
+        ) : (
+          <div className="mx-auto w-full max-w-6xl px-5 py-8 md:py-10">
+            {view === "trust" && (
+              <TrustAssistant
+                status={status}
+                onSealToVault={handleSealToVault}
+                onExportProof={handleExportProof}
+              />
+            )}
+            {view === "community" && <CommunityLookupPanel />}
+            {view === "vault" && (
+              <VaultPanel
+                draft={vaultDraft}
+                proofSource={proofSource}
+                onClearDraft={() => setVaultDraft(null)}
+                status={status}
+              />
+            )}
+            {view === "architecture" && <ArchitectureView />}
+          </div>
         )}
-        {tab === "community" && <CommunityLookupPanel />}
-        {tab === "vault" && (
-          <VaultPanel
-            draft={vaultDraft}
-            proofSource={proofSource}
-            onClearDraft={() => setVaultDraft(null)}
-            status={status}
-          />
-        )}
-        {tab === "architecture" && <ArchitectureView />}
       </main>
 
       <footer className="border-t border-aegis-border">
