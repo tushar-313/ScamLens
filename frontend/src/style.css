@@ -23,6 +23,11 @@
   --aegis-header-bg: rgba(255, 255, 255, 0.94);
   --aegis-scroll-track: #f4f4f6;
   --aegis-scroll-thumb: #c8c8d0;
+  --aegis-footer-bg: #0c0c0f;
+  --aegis-footer-border: #222228;
+  --aegis-footer-text: #f4f4f5;
+  --aegis-footer-secondary: #b4b4be;
+  --aegis-footer-muted: #8a8a96;
   color-scheme: light;
 }
 
@@ -46,6 +51,11 @@
   --aegis-header-bg: rgba(9, 9, 11, 0.94);
   --aegis-scroll-track: #09090b;
   --aegis-scroll-thumb: #303038;
+  --aegis-footer-bg: #050506;
+  --aegis-footer-border: #2a2a32;
+  --aegis-footer-text: #f4f4f5;
+  --aegis-footer-secondary: #b4b4be;
+  --aegis-footer-muted: #8a8a96;
   color-scheme: dark;
 }
 

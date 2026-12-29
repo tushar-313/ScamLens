@@ -215,7 +215,7 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
       </section>
 
       {/* Clean bottom CTA strip */}
-      <section className="border-t border-aegis-border">
+      <section className="border-t border-aegis-border bg-aegis-well">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-5 py-16 md:flex-row md:items-center">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-aegis-text">

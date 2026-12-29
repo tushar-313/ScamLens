@@ -254,8 +254,15 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-aegis-border bg-aegis-bg">
-        <div className="mx-auto max-w-6xl px-5 py-12">
+      <footer
+        className="border-t"
+        style={{
+          backgroundColor: "var(--aegis-footer-bg)",
+          borderColor: "var(--aegis-footer-border)",
+          color: "var(--aegis-footer-text)",
+        }}
+      >
+        <div className="mx-auto max-w-6xl px-5 py-14">
           <div className="grid gap-10 md:grid-cols-12">
             <div className="space-y-3 md:col-span-5">
               <button
@@ -266,21 +273,21 @@ export default function App() {
                 }}
                 className="flex cursor-pointer items-baseline gap-2 text-left"
               >
-                <span className="text-base font-bold tracking-tight text-aegis-text">
+                <span className="text-base font-bold tracking-tight text-[#f4f4f5]">
                   Aegis
                 </span>
-                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-aegis-muted">
+                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#e8c15a]">
                   Trust
                 </span>
               </button>
-              <p className="max-w-sm text-sm leading-relaxed text-aegis-secondary">
+              <p className="max-w-sm text-sm leading-relaxed text-[#b4b4be]">
                 Explainable scam, URL, QR, and media inspection backed by
                 client-side post-quantum cryptography.
               </p>
             </div>
 
             <div className="space-y-3 md:col-span-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-aegis-text">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#f4f4f5]">
                 Product
               </p>
               <ul className="space-y-2 text-sm">
@@ -289,7 +296,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => openWorkspace(item.id)}
-                      className="cursor-pointer text-aegis-secondary transition hover:text-aegis-text"
+                      className="cursor-pointer text-[#b4b4be] transition hover:text-[#e8c15a]"
                     >
                       {item.label}
                     </button>
@@ -299,7 +306,7 @@ export default function App() {
             </div>
 
             <div className="space-y-3 md:col-span-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-aegis-text">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#f4f4f5]">
                 Resources
               </p>
               <ul className="space-y-2 text-sm">
@@ -308,7 +315,7 @@ export default function App() {
                     href="https://github.com/tushar-313/aegis_vault"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-aegis-secondary transition hover:text-aegis-text"
+                    className="text-[#b4b4be] transition hover:text-[#e8c15a]"
                   >
                     GitHub Repository
                   </a>
@@ -318,7 +325,7 @@ export default function App() {
                     href="https://github.com/tushar-313/aegis_vault/issues"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-aegis-secondary transition hover:text-aegis-text"
+                    className="text-[#b4b4be] transition hover:text-[#e8c15a]"
                   >
                     Report an Issue
                   </a>
@@ -327,7 +334,10 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col justify-between gap-3 border-t border-aegis-border pt-6 text-xs text-aegis-muted sm:flex-row sm:items-center">
+          <div
+            className="mt-10 flex flex-col justify-between gap-3 border-t pt-6 text-xs text-[#8a8a96] sm:flex-row sm:items-center"
+            style={{ borderColor: "var(--aegis-footer-border)" }}
+          >
             <span>© 2026 Aegis Trust. All rights reserved.</span>
             <span>
               Advisory risk signals only — verify high-stakes requests
