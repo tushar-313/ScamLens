@@ -65,7 +65,6 @@ export interface CommunityRecord {
   verifiedCount: number;
   status: "community_reported" | "community_verified";
   note: string;
-  seeded: boolean;
   lastReportedAt: string;
 }
 

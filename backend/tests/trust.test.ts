@@ -132,6 +132,22 @@ test("trust routes work statelessly without PostgreSQL", async () => {
   assert.equal(authRes.status, 503);
   assert.equal(authRes.body.error.code, "DATABASE_UNAVAILABLE");
 
+  // Community starts clean; submit a report first then confirm /trust/analyze matches it
+  const initialSummary = await request(app).get("/trust/community");
+  assert.equal(initialSummary.status, 200);
+  assert.equal(initialSummary.body.totalReports, 0);
+
+  const reportSeed = await request(app)
+    .post("/trust/community/report")
+    .set("Origin", ORIGIN)
+    .set("Content-Type", "application/json")
+    .send({
+      indicator: "https://hdfc-kyc-verify.support/login",
+      category: "phishing_impersonation",
+      note: "Reported phishing link",
+    });
+  assert.equal(reportSeed.status, 201);
+
   const scanRes = await request(app)
     .post("/trust/analyze")
     .set("Origin", ORIGIN)
@@ -145,7 +161,7 @@ test("trust routes work statelessly without PostgreSQL", async () => {
   assert.equal(scanRes.body.gateway.engineStatus, "ok");
   assert.equal(scanRes.body.gateway.databaseConnected, false);
   assert.equal(scanRes.body.community_matches[0].matched, true);
-  assert.equal(scanRes.body.community_matches[0].status, "community_verified");
+  assert.equal(scanRes.body.community_matches[0].status, "community_reported");
 
   // Community lookup + report round-trip using privacy-preserving SHA3-256 hash
   const lookupBefore = await request(app)

@@ -80,7 +80,7 @@ export default function App() {
           </nav>
 
           <p className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500 lg:block">
-            Team Apex! · CodeSolstice &apos;26
+            Zero-Trust · PQC Ready
           </p>
         </div>
       </header>
@@ -106,8 +106,7 @@ export default function App() {
       </main>
 
       <footer className="mt-12 border-t border-aegis-border py-6 text-center font-mono text-[11px] text-zinc-500">
-        AEGIS TRUST · NSUT Delhi · Team Apex! (Aditya Singh &amp; Tushar Agarwal) ·
-        Top-5 Scam Co-Pilot + ML-KEM-768 / ML-DSA-65
+        AEGIS TRUST · Anti-Scam Co-Pilot · ML-KEM-768 / ML-DSA-65
       </footer>
     </div>
   );

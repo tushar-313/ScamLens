@@ -11,10 +11,9 @@ export default function ArchitectureView() {
           <span className="text-aegis-gold">PQC Vault Edge</span> Work
         </h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-aegis-muted">
-          Built for CodeSolstice &apos;26 (NSUT Delhi · Team Apex!). AEGIS TRUST delivers
-          explainable scam, URL, claim, and media risk analysis — while integrating the
-          original AEGIS VAULT post-quantum cryptography module as a zero-knowledge
-          evidence locker.
+          AEGIS TRUST delivers explainable scam, URL, claim, and media risk analysis —
+          while integrating the AEGIS VAULT post-quantum cryptography module as a
+          zero-knowledge evidence locker.
         </p>
       </section>
 

@@ -47,37 +47,24 @@ function canonicalBytes(payload: ProofPayload): Uint8Array {
   return combined;
 }
 
-function buildPayload(source?: TrustAnalysisResult | null): ProofPayload {
-  if (source) {
-    return {
-      schema: "aegis-proof-v1",
-      analysis_id: source.analysis_id,
-      primary_threat: source.primary_threat,
-      risk_score: source.risk_score,
-      confidence_range: [
-        source.uncertainty.confidence_low,
-        source.uncertainty.confidence_high,
-      ],
-      summary: source.summary,
-      scanned_at: source.gateway.scannedAt,
-      indicators: [
-        ...source.url_signals.map((u) => u.defanged),
-        ...(source.upi_signals ?? []).map(
-          (u) => `upi:${u.payee_address ?? "unknown"}`,
-        ),
-      ].slice(0, 5),
-    };
-  }
+function buildPayload(source: TrustAnalysisResult): ProofPayload {
   return {
     schema: "aegis-proof-v1",
-    analysis_id: crypto.randomUUID(),
-    primary_threat: "Phishing & Impersonation",
-    risk_score: 94,
-    confidence_range: [82, 100],
-    summary:
-      "High-risk KYC phishing SMS + lookalike domain flagged by AEGIS TRUST.",
-    scanned_at: new Date().toISOString(),
-    indicators: ["hxxps://hdfc-kyc-verify[.]support/login"],
+    analysis_id: source.analysis_id,
+    primary_threat: source.primary_threat,
+    risk_score: source.risk_score,
+    confidence_range: [
+      source.uncertainty.confidence_low,
+      source.uncertainty.confidence_high,
+    ],
+    summary: source.summary,
+    scanned_at: source.gateway.scannedAt,
+    indicators: [
+      ...source.url_signals.map((u) => u.defanged),
+      ...(source.upi_signals ?? []).map(
+        (u) => `upi:${u.payee_address ?? "unknown"}`,
+      ),
+    ].slice(0, 5),
   };
 }
 
@@ -142,6 +129,14 @@ export default function ProofCardPanel({ proofSource }: Props) {
   const [busy, setBusy] = useState(false);
 
   function generateSignedProof(source?: TrustAnalysisResult | null) {
+    if (!source) {
+      setVerification({
+        valid: false,
+        reason:
+          "Run a scan in Trust Assistant and click \"Sign .aegis Proof\" to generate a real signed report.",
+      });
+      return;
+    }
     setBusy(true);
     try {
       const payload = buildPayload(source);
@@ -228,11 +223,11 @@ export default function ProofCardPanel({ proofSource }: Props) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !proofSource}
             onClick={() => generateSignedProof(proofSource)}
-            className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider"
+            className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider disabled:opacity-45"
           >
-            {proofSource ? "Re-Sign Current Report" : "Sign Demo Proof Card"}
+            {proofSource ? "Re-Sign Current Report" : "Scan First to Sign"}
           </button>
           {bundleJson && (
             <button
@@ -287,7 +282,7 @@ export default function ProofCardPanel({ proofSource }: Props) {
             setVerifyInput(e.target.value);
             setVerification(null);
           }}
-          placeholder='Click "Sign Demo Proof Card" or paste a .aegis.json signed proof bundle...'
+          placeholder='Run a scan in Trust Assistant and click "Sign .aegis Proof", or paste a .aegis.json bundle to verify...'
           className="w-full rounded-lg border border-aegis-border bg-black/75 p-3 font-mono text-[11px] text-zinc-200 focus:border-aegis-gold focus:outline-none"
         />
 

@@ -16,7 +16,6 @@ export interface CommunityRecord {
   verifiedCount: number;
   status: "community_reported" | "community_verified";
   note: string;
-  seeded: boolean;
   lastReportedAt: string;
 }
 
@@ -53,7 +52,6 @@ export function normalizeIndicator(raw: string): {
       // fall through
     }
   }
-  // Bare UPI handle like user@ybl
   if (/^[a-z0-9._-]{2,64}@[a-z0-9]{2,32}$/i.test(trimmed)) {
     return {
       normalized: `upi:${trimmed}`,
@@ -88,88 +86,8 @@ export function hashIndicator(normalized: string): string {
   return createHash("sha3-256").update(normalized).digest("hex");
 }
 
-function makeSeed(
-  rawIndicator: string,
-  category: CommunityArchetype,
-  reportCount: number,
-  verifiedCount: number,
-  note: string,
-  daysAgo: number,
-): CommunityRecord {
-  const { normalized, defanged, type } = normalizeIndicator(rawIndicator);
-  return {
-    sha3Hash: hashIndicator(normalized),
-    defangedIndicator: defanged,
-    indicatorType: type,
-    category,
-    reportCount,
-    verifiedCount,
-    status: verifiedCount >= 3 ? "community_verified" : "community_reported",
-    note,
-    seeded: true,
-    lastReportedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
-  };
-}
-
 export class CommunityTrustStore {
   private readonly records = new Map<string, CommunityRecord>();
-
-  constructor() {
-    // Clearly labeled demo seed records for the Top 5 global scam archetypes
-    const seeds = [
-      makeSeed(
-        "hdfc-kyc-verify.support",
-        "phishing_impersonation",
-        47,
-        9,
-        "Demo seed: reported KYC SMS phishing portal harvesting OTPs.",
-        1,
-      ),
-      makeSeed(
-        "binance-airdrop-claim.xyz",
-        "investment_crypto",
-        33,
-        6,
-        "Demo seed: reported fake airdrop wallet-drain landing page.",
-        2,
-      ),
-      makeSeed(
-        "amazon-clearance-deals.shop",
-        "fake_ecommerce",
-        29,
-        4,
-        "Demo seed: reported copycat flash-sale storefront requesting prepaid UPI.",
-        3,
-      ),
-      makeSeed(
-        "refund-desk@ybl",
-        "phishing_impersonation",
-        18,
-        5,
-        "Demo seed: reported UPI handle used in cashback/refund quishing QR codes.",
-        1,
-      ),
-      makeSeed(
-        "vip-daily-tasks-hr.top",
-        "job_task_scam",
-        24,
-        4,
-        "Demo seed: reported Telegram prepaid-task job scam domain.",
-        4,
-      ),
-      makeSeed(
-        "accounts-invoice-portal.click",
-        "ato_bec",
-        14,
-        3,
-        "Demo seed: reported BEC vendor bank-detail swap portal.",
-        2,
-      ),
-    ];
-    for (const seed of seeds) {
-      this.records.set(seed.sha3Hash, seed);
-    }
-  }
 
   lookup(raw: string): CommunityLookupResult {
     const { normalized, type } = normalizeIndicator(raw);
@@ -234,8 +152,7 @@ export class CommunityTrustStore {
       status: "community_reported",
       note:
         input.note?.trim().slice(0, 200) ||
-        "Community-submitted indicator (pending corroboration).",
-      seeded: false,
+        "Reported indicator (pending corroboration).",
       lastReportedAt: now,
     };
     this.records.set(sha3Hash, created);

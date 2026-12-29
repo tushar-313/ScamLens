@@ -1,6 +1,6 @@
 # AEGIS TRUST
 
-**Real-Time Anti-Scam Co-Pilot · Post-Quantum Evidence Vault** · Team Apex! · CodeSolstice '26 (NSUT Delhi)
+**Real-Time Anti-Scam Co-Pilot · Post-Quantum Evidence Vault**
 
 AEGIS TRUST defends against the **Top 5 global online scams** — **Phishing & Impersonation (incl. QR/"quishing")**, **Investment & Crypto Fraud**, **Fake E-Commerce**, **Job & Task Scams**, and **Account Takeover / BEC** — with **inline evidence highlights**, **calibrated uncertainty bounds**, **URL Anatomy X-Ray**, **community-verified SHA3-256 trust lookup**, and a **Chrome extension companion**.
 

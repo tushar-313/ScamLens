@@ -252,10 +252,10 @@ export default function VaultPanel({
       const userId = crypto.randomUUID();
       const keySetId = crypto.randomUUID();
       const payload: DecryptedVaultRecord = {
-        title: title.trim() || "Sample Phishing Evidence Report",
+        title: title.trim() || "PQC Verification Record",
         body:
           body.trim() ||
-          "AEGIS TRUST sealed report: Urgent KYC phishing SMS flagged at 84/100.",
+          "Client-side ML-KEM-768 + AES-256-GCM encrypted and ML-DSA-65 signed record.",
         kind: "evidence-report",
         savedAt: new Date().toISOString(),
       };

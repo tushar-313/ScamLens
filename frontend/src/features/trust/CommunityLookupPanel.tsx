@@ -244,33 +244,40 @@ export default function CommunityLookupPanel() {
               Recent Anonymized Community Indicators
             </h3>
             <span className="font-mono text-[10px] text-zinc-500">
-              In-memory demo ledger (seed records clearly labeled)
+              In-memory SHA3-256 ledger
             </span>
           </div>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {summary.recent.map((rec) => (
-              <div
-                key={rec.sha3Hash}
-                className="rounded-lg border border-aegis-border bg-black/60 p-4 text-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="rounded border border-red-500/35 bg-red-500/10 px-2 py-0.5 font-mono text-[10px] uppercase text-red-300">
-                    {rec.reportCount} reports
-                  </span>
-                  <span className="font-mono text-[10px] text-zinc-500">
-                    {rec.seeded ? "DEMO SEED" : "USER REPORT"}
-                  </span>
+          {summary.recent.length === 0 ? (
+            <p className="rounded-lg border border-aegis-border bg-black/50 p-4 text-sm text-aegis-muted">
+              No indicators reported yet. Submit a domain or UPI handle above (or flag
+              one from a scan) to populate the ledger.
+            </p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {summary.recent.map((rec) => (
+                <div
+                  key={rec.sha3Hash}
+                  className="rounded-lg border border-aegis-border bg-black/60 p-4 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded border border-red-500/35 bg-red-500/10 px-2 py-0.5 font-mono text-[10px] uppercase text-red-300">
+                      {rec.reportCount} {rec.reportCount === 1 ? "report" : "reports"}
+                    </span>
+                    <span className="font-mono text-[10px] text-zinc-500">
+                      {rec.indicatorType.toUpperCase()}
+                    </span>
+                  </div>
+                  <p className="mt-2 truncate font-mono font-bold text-aegis-gold-soft">
+                    {rec.defangedIndicator}
+                  </p>
+                  <p className="mt-1 text-[11px] text-zinc-400">
+                    {ARCHETYPE_DISPLAY_LABELS[rec.category]}
+                  </p>
+                  <p className="mt-1.5 text-[11px] text-aegis-muted">{rec.note}</p>
                 </div>
-                <p className="mt-2 truncate font-mono font-bold text-aegis-gold-soft">
-                  {rec.defangedIndicator}
-                </p>
-                <p className="mt-1 text-[11px] text-zinc-400">
-                  {ARCHETYPE_DISPLAY_LABELS[rec.category]}
-                </p>
-                <p className="mt-1.5 text-[11px] text-aegis-muted">{rec.note}</p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
     </div>

@@ -325,36 +325,24 @@ export default function TrustAssistant({
         </div>
       </section>
 
-      {/* Top 5 + Quishing Quick Demo Samples */}
+      {/* Compact optional example chips */}
       {samples.length > 0 && (
-        <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-              Top 5 Scam + Quishing Demo Samples
-            </h2>
-            <span className="text-xs text-aegis-muted">
-              Click any sample to preload the analyzer
-            </span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {samples.map((sample) => (
-              <button
-                key={sample.id}
-                type="button"
-                onClick={() => loadSample(sample)}
-                className="group rounded-lg border border-aegis-border bg-aegis-panel p-4 text-left transition hover:border-aegis-gold/60 hover:bg-aegis-panel-2"
-              >
-                <p className="font-mono text-[10px] uppercase tracking-widest text-aegis-gold">
-                  {sample.kind}
-                </p>
-                <p className="mt-1 text-sm font-semibold text-white group-hover:text-aegis-gold-soft">
-                  {sample.title}
-                </p>
-                <p className="mt-1 text-xs text-aegis-muted">{sample.description}</p>
-              </button>
-            ))}
-          </div>
-        </section>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500">
+            Load example:
+          </span>
+          {samples.map((sample) => (
+            <button
+              key={sample.id}
+              type="button"
+              onClick={() => loadSample(sample)}
+              className="rounded-full border border-aegis-border bg-aegis-panel px-3 py-1 text-zinc-300 transition hover:border-aegis-gold/60 hover:text-aegis-gold-soft"
+              title={sample.description}
+            >
+              {sample.title}
+            </button>
+          ))}
+        </div>
       )}
 
       {/* Multi-format Input Form */}
