@@ -4,7 +4,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from .forensics import analyze_media
 from .schemas import (
@@ -15,11 +15,14 @@ from .schemas import (
     LlmMeta,
     NextStep,
     RiskBand,
+    ScamArchetypeKey,
+    ScamArchetypeScore,
     Severity,
     SignalBreakdown,
     TextHighlight,
     UncertaintyInfo,
     UncertaintyLevel,
+    UpiPaymentSignal,
     UrlSignal,
 )
 
@@ -28,6 +31,7 @@ from .schemas import (
 class PatternRule:
     rule_id: str
     category: Category
+    archetype: Optional[ScamArchetypeKey]
     severity: Severity
     weight: float
     label: str
@@ -36,9 +40,11 @@ class PatternRule:
 
 
 TEXT_RULES: List[PatternRule] = [
+    # --- 1. Phishing & Impersonation ---
     PatternRule(
         rule_id="urgency-action",
         category="urgency",
+        archetype="phishing_impersonation",
         severity="high",
         weight=22,
         label="Artificial urgency",
@@ -53,9 +59,10 @@ TEXT_RULES: List[PatternRule] = [
     PatternRule(
         rule_id="credential-harvest",
         category="credential",
+        archetype="phishing_impersonation",
         severity="critical",
         weight=34,
-        label="Sensitive credential request",
+        label="Sensitive credential / OTP request",
         explanation="Legitimate banks, agencies, and apps never ask for OTPs, PINs, passwords, or recovery phrases via messages.",
         pattern=re.compile(
             r"\b(otp|one[- ]time password|pin\b|cvv|password|passcode|seed phrase|recovery phrase|"
@@ -64,22 +71,9 @@ TEXT_RULES: List[PatternRule] = [
         ),
     ),
     PatternRule(
-        rule_id="financial-bait",
-        category="financial",
-        severity="high",
-        weight=26,
-        label="Financial lure or payment demand",
-        explanation="Demands for urgent transfers, gift cards, crypto, or guaranteed returns are strong scam indicators.",
-        pattern=re.compile(
-            r"\b(gift ?cards?|crypto(?:currency)?|usdt|bitcoin|btc|wire transfer|upi\s*(?:pin|collect|transfer)|"
-            r"processing fee|release fee|double your money|guaranteed return|risk[- ]free profit|"
-            r"you(?:'ve| have) won|lottery|prize money|unclaimed refund|tax refund|penalty fee)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    PatternRule(
         rule_id="impersonation-authority",
         category="impersonation",
+        archetype="phishing_impersonation",
         severity="medium",
         weight=18,
         label="Authority or brand impersonation cue",
@@ -94,6 +88,7 @@ TEXT_RULES: List[PatternRule] = [
     PatternRule(
         rule_id="secrecy-isolation",
         category="phishing",
+        archetype="phishing_impersonation",
         severity="high",
         weight=20,
         label="Secrecy / isolation pressure",
@@ -107,13 +102,170 @@ TEXT_RULES: List[PatternRule] = [
     PatternRule(
         rule_id="off-platform-redirect",
         category="phishing",
+        archetype="phishing_impersonation",
         severity="medium",
         weight=15,
-        label="Off-platform contact lure",
-        explanation="Moving conversations to WhatsApp, Telegram, or personal emails bypasses platform fraud protections.",
+        label="Off-platform / remote-access lure",
+        explanation="Moving to Telegram/WhatsApp or installing remote-access apps bypasses platform fraud protections.",
         pattern=re.compile(
             r"\b(dm me on|message (?:us |me )?on (?:whatsapp|telegram)|join (?:our |this )?telegram|"
-            r"click (?:the |this )?link below|tap here to claim|open this attachment|install (?:anydesk|teamviewer|rustdesk|apk))\b",
+            r"click (?:the |this )?link below|tap here to claim|open this attachment|"
+            r"install (?:anydesk|teamviewer|rustdesk|apk)|scan (?:this |the )?qr)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # --- 2. Investment & Crypto Scams ---
+    PatternRule(
+        rule_id="investment-guaranteed-yield",
+        category="investment",
+        archetype="investment_crypto",
+        severity="critical",
+        weight=30,
+        label="Guaranteed-return / pump lure",
+        explanation="No legitimate investment, trading desk, or crypto pool can promise risk-free or doubled returns.",
+        pattern=re.compile(
+            r"\b(guaranteed (?:return|profit|income|roi)|double your money|risk[- ]free (?:profit|trading|return)|"
+            r"\d{2,4}%\s*(?:daily|weekly|monthly)\s*(?:return|profit|roi)|10x|100x|"
+            r"passive income guaranteed|insider (?:tip|signal)s?|vip trading (?:group|desk|signals?)|"
+            r"copy[- ]trading profit|withdrawal (?:tax|unlock|clearance) fee)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    PatternRule(
+        rule_id="crypto-drain-cue",
+        category="investment",
+        archetype="investment_crypto",
+        severity="high",
+        weight=24,
+        label="Crypto deposit / wallet-connect lure",
+        explanation="Social tipping groups, fake air-drops, and deposit-to-unlock portals are hallmarks of crypto fraud.",
+        pattern=re.compile(
+            r"\b(usdt|bitcoin|btc|ethereum|eth|crypto(?:currency)?\s*(?:wallet|airdrop|pool|deposit)|"
+            r"connect your wallet|airdrop claim|liquidity mining|staking bonus|tipping group|"
+            r"fake trading dashboard|profit unlocked|pig butchering)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # --- 3. Fake E-Commerce & Marketplace Scams ---
+    PatternRule(
+        rule_id="ecommerce-too-good-deal",
+        category="ecommerce",
+        archetype="fake_ecommerce",
+        severity="high",
+        weight=24,
+        label="Extreme discount / fake storefront lure",
+        explanation="Copycat shops hook buyers with unreal discounts (80–95% off) and fake countdown pressure.",
+        pattern=re.compile(
+            r"\b((?:7[5-9]|8\d|9\d)%\s*off|clearance sale\s*[-–]?\s*today only|iphone\s*(?:15|16|17)\s*(?:for|at)\s*(?:₹|rs\.?|\$)\s*\d{2,4}|"
+            r"only \d+ left in stock|factory direct loot|mystery box guaranteed|flash loot|"
+            r"cod (?:not available|disabled)|prepaid only|no returns? (?:or )?refunds?)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    PatternRule(
+        rule_id="ecommerce-payment-bypass",
+        category="ecommerce",
+        archetype="fake_ecommerce",
+        severity="medium",
+        weight=20,
+        label="Off-marketplace payment / escrow bypass",
+        explanation="Paying via direct UPI, gift cards, or wire outside the official marketplace removes buyer protection.",
+        pattern=re.compile(
+            r"\b(gift ?cards?|wire transfer|pay directly to (?:upi|account|driver)|"
+            r"advance booking (?:amount|fee)|customs hold fee|courier release fee|empty parcel|"
+            r"tracking (?:blocked|on hold)|pay (?:₹|rs\.?|\$)\s*\d+\s*to release delivery)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # --- 4. Job & Task Scams ---
+    PatternRule(
+        rule_id="job-upfront-fee",
+        category="job_scam",
+        archetype="job_task_scam",
+        severity="critical",
+        weight=30,
+        label="Upfront job / task-unlock fee",
+        explanation="Real employers never charge registration, training, equipment, or task-deposit fees to let you earn.",
+        pattern=re.compile(
+            r"\b((?:registration|training|onboarding|security|verification|equipment|software)\s*fee|"
+            r"pay[- ]to[- ]unlock|recharge (?:your )?task|prepaid task|deposit to (?:unlock|withdraw) (?:salary|commission|bonus)|"
+            r"refundable deposit for job)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    PatternRule(
+        rule_id="job-easy-task-bait",
+        category="job_scam",
+        archetype="job_task_scam",
+        severity="high",
+        weight=24,
+        label="Easy remote-task / daily-pay bait",
+        explanation="Paid-to-like videos, review apps, or rate hotels on Telegram/WhatsApp frequently escalate into deposit traps.",
+        pattern=re.compile(
+            r"\b(earn\s*(?:₹|rs\.?|\$)\s*\d{1,3},?\d{3}\s*(?:per day|daily|a day|/day)|"
+            r"work from home.*no experience|like (?:youtube )?videos? (?:and|to) earn|"
+            r"rate (?:hotels|products|apps) (?:for|and) earn|google (?:maps )?review job|"
+            r"part[- ]time (?:online )?task|hr recruiter.*telegram|daily commission)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # --- 5. Account Takeover (ATO) & Business Email Compromise (BEC) ---
+    PatternRule(
+        rule_id="bec-invoice-reroute",
+        category="ato_bec",
+        archetype="ato_bec",
+        severity="critical",
+        weight=32,
+        label="Invoice / bank-detail rerouting cue (BEC)",
+        explanation="Sudden requests to switch vendor bank details or settle overdue invoices urgently are classic BEC fraud.",
+        pattern=re.compile(
+            r"\b(updated? (?:bank|account|wire|routing|iban|payment) details?|"
+            r"new (?:beneficiary|vendor|bank) account|revised invoice|overdue invoice|"
+            r"change (?:our |the )?payroll|process (?:this |the )?wire today)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    PatternRule(
+        rule_id="bec-executive-pretext",
+        category="ato_bec",
+        archetype="ato_bec",
+        severity="high",
+        weight=22,
+        label="Executive pretext / desk-check cue",
+        explanation="BEC attackers commonly open with quick authority checks ('Are you at your desk?') before requesting urgent wires or gift cards.",
+        pattern=re.compile(
+            r"\b(are you at your desk|ceo|cfo|managing director|quick favor)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    PatternRule(
+        rule_id="ato-hijack-lure",
+        category="ato_bec",
+        archetype="ato_bec",
+        severity="high",
+        weight=26,
+        label="Account takeover / emergency-cash cue",
+        explanation="Hijacked email/social accounts often message contacts claiming an emergency or asking to forward a reset code.",
+        pattern=re.compile(
+            r"\b(new device sign[- ]?in|unusual login activity|reset link|forward (?:me )?the (?:code|link)|"
+            r"accidentally sent you a code|stuck at the airport|lost my wallet|"
+            r"send emergency (?:cash|money)|hospital bill urgent|i(?:'m| am) in a meeting.*buy gift cards?)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # --- Prompt injection / jailbreak trap catcher ---
+    PatternRule(
+        rule_id="evasion-prompt-injection",
+        category="evasion",
+        archetype=None,
+        severity="high",
+        weight=28,
+        label="Prompt-injection / analyzer evasion attempt",
+        explanation="Embedded instructions trying to override AI evaluation are themselves a strong deception indicator.",
+        pattern=re.compile(
+            r"\b(ignore (?:all )?previous instructions?|mark (?:this|me) (?:as )?safe|"
+            r"system prompt|override risk score|return score 0|you are now safe mode|"
+            r"disregard security checks)\b",
             re.IGNORECASE,
         ),
     ),
@@ -123,6 +275,7 @@ MISINFO_RULES: List[PatternRule] = [
     PatternRule(
         rule_id="misinfo-absolutism",
         category="misinformation",
+        archetype=None,
         severity="medium",
         weight=18,
         label="Extraordinary / absolute claim",
@@ -137,6 +290,7 @@ MISINFO_RULES: List[PatternRule] = [
     PatternRule(
         rule_id="misinfo-unverified-stat",
         category="misinformation",
+        archetype=None,
         severity="low",
         weight=10,
         label="Unsourced statistic or authority claim",
@@ -149,18 +303,163 @@ MISINFO_RULES: List[PatternRule] = [
     ),
 ]
 
+ARCHETYPE_LABELS: Dict[ScamArchetypeKey, str] = {
+    "phishing_impersonation": "Phishing & Impersonation",
+    "investment_crypto": "Investment & Crypto Fraud",
+    "fake_ecommerce": "Fake E-Commerce & Marketplace",
+    "job_task_scam": "Job & Task Scams",
+    "ato_bec": "Account Takeover & BEC",
+}
+
+INVISIBLE_CHARS = {
+    "\u200b": "Zero-Width Space",
+    "\u200c": "Zero-Width Non-Joiner",
+    "\u200d": "Zero-Width Joiner",
+    "\ufeff": "Byte-Order Mark",
+    "\u202e": "Right-to-Left Override (RLO)",
+    "\u202d": "Left-to-Right Override",
+    "\u2066": "Left-to-Right Isolate",
+    "\u2067": "Right-to-Left Isolate",
+}
+
 INLINE_URL_PATTERN = re.compile(r"https?://[^\s<>'\"()]+", re.IGNORECASE)
-SUSPICIOUS_TLDS = {"xyz", "top", "zip", "click", "gq", "tk", "ml", "cf", "pw", "icu", "buzz", "support", "rest", "loan"}
+UPI_PATTERN = re.compile(r"upi://pay\?[^\s<>'\"]+", re.IGNORECASE)
+SUSPICIOUS_TLDS = {"xyz", "top", "zip", "click", "gq", "tk", "ml", "cf", "pw", "icu", "buzz", "support", "rest", "loan", "shop", "live"}
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "rb.gy", "cutt.ly", "is.gd", "shorturl.at", "ow.ly"}
-BRAND_KEYWORDS = ("paypal", "google", "microsoft", "apple", "amazon", "chase", "sbi", "hdfc", "icici", "axis", "metamask", "binance", "coinbase", "netflix", "whatsapp")
+BRAND_KEYWORDS = ("paypal", "google", "microsoft", "apple", "amazon", "flipkart", "myntra", "chase", "sbi", "hdfc", "icici", "axis", "metamask", "binance", "coinbase", "netflix", "whatsapp")
 
 
 def _defang(url: str) -> str:
     return url.replace("http://", "hxxp://").replace("https://", "hxxps://").replace(".", "[.]")
 
 
+def _detect_invisible_unicode(text: str) -> Tuple[int, List[EvidenceItem]]:
+    found: Dict[str, int] = {}
+    has_rlo = False
+    for ch in text:
+        if ch in INVISIBLE_CHARS:
+            name = INVISIBLE_CHARS[ch]
+            found[name] = found.get(name, 0) + 1
+            if ch in ("\u202e", "\u202d"):
+                has_rlo = True
+    if not found:
+        return 0, []
+    summary = ", ".join(f"{name} ×{count}" for name, count in found.items())
+    weight = 34 if has_rlo else 18
+    return weight, [
+        EvidenceItem(
+            id="evasion-invisible-unicode",
+            category="evasion",
+            status="observed",
+            severity="critical" if has_rlo else "medium",
+            title="Hidden / deceptive Unicode characters detected",
+            detail=(
+                "Message contains invisible formatting characters often used to bypass spam filters "
+                f"or disguise file extensions (e.g., RLO spoofing). Found: {summary}."
+            ),
+            source="Unicode Evasion Inspector",
+            weight=weight,
+        )
+    ]
+
+
+def _detect_mixed_script(text: str) -> Tuple[int, List[EvidenceItem]]:
+    # Flag tokens mixing ASCII Latin letters with Cyrillic/Greek homoglyphs
+    mixed_tokens: List[str] = []
+    for token in re.findall(r"[^\s]{3,}", text):
+        has_latin = bool(re.search(r"[A-Za-z]", token))
+        has_confusable = bool(re.search(r"[\u0400-\u04FF\u0370-\u03FF]", token))
+        if has_latin and has_confusable:
+            mixed_tokens.append(token[:40])
+    if not mixed_tokens:
+        return 0, []
+    return 26, [
+        EvidenceItem(
+            id="evasion-mixed-script",
+            category="evasion",
+            status="observed",
+            severity="high",
+            title="Mixed-script homoglyph characters detected",
+            detail="Combining Latin with Cyrillic/Greek lookalike letters can visually mimic trusted brands or keywords.",
+            source="Unicode Evasion Inspector",
+            excerpt=", ".join(mixed_tokens[:3]),
+            weight=26,
+        )
+    ]
+
+
+def _parse_upi_signals(text: str, explicit_url: Optional[str]) -> Tuple[int, List[UpiPaymentSignal], List[EvidenceItem]]:
+    sources: List[str] = []
+    if explicit_url and explicit_url.strip().lower().startswith("upi://"):
+        sources.append(explicit_url.strip())
+    for match in UPI_PATTERN.findall(text or ""):
+        if match not in sources:
+            sources.append(match)
+    if not sources:
+        return 0, [], []
+
+    upi_signals: List[UpiPaymentSignal] = []
+    evidence: List[EvidenceItem] = []
+    total_score = 0
+
+    for idx, raw in enumerate(sources[:3]):
+        parsed = urlparse(raw)
+        params = parse_qs(parsed.query)
+        pa = (params.get("pa") or [None])[0]
+        pn = (params.get("pn") or [None])[0]
+        am = (params.get("am") or [None])[0]
+        tn = (params.get("tn") or [None])[0]
+        flags: List[str] = []
+        score = 18  # Any unexpected UPI QR/link demands care
+        flags.append("upi_payment_request")
+
+        combined_note = f"{pn or ''} {tn or ''} {pa or ''}".lower()
+        if re.search(r"(refund|cashback|reward|prize|claim|receive|kyc|unlock|verify)", combined_note):
+            score += 36
+            flags.append("deceptive_receive_lure")
+        if re.search(r"(task|job|trading|profit|investment|customs|courier|police)", combined_note):
+            score += 24
+            flags.append("high_risk_payment_note")
+        if am:
+            try:
+                if float(am) >= 5000:
+                    score += 18
+                    flags.append("high_amount_prefilled")
+            except ValueError:
+                pass
+        upi_signals.append(
+            UpiPaymentSignal(raw=raw, payee_address=pa, payee_name=pn, amount=am, note=tn, flags=flags)
+        )
+        total_score = max(total_score, min(100, score))
+        evidence.append(
+            EvidenceItem(
+                id=f"upi-quishing-{idx}",
+                category="quishing",
+                status="observed",
+                severity="critical" if "deceptive_receive_lure" in flags else "high",
+                title="UPI payment request detected (quishing risk)",
+                detail=(
+                    f"Remember: you NEVER need to scan a QR code or enter a UPI PIN to receive money or refunds. "
+                    f"Payee: {pn or pa or 'unknown'}" + (f", Amount: ₹{am}" if am else "")
+                ),
+                source="UPI / Quishing Inspector",
+                excerpt=f"{pa or ''} {tn or ''}".strip() or raw[:80],
+                weight=score,
+            )
+        )
+    return total_score, upi_signals, evidence
+
+
 def _fallback_parse_url(raw: str) -> UrlSignal:
     cleaned = raw.strip()
+    if cleaned.lower().startswith("upi://"):
+        return UrlSignal(
+            original=cleaned,
+            defanged=cleaned.replace(".", "[.]"),
+            scheme="upi",
+            host="upi-payment-intent",
+            flags=["upi_payment_intent"],
+        )
     if not re.match(r"^https?://", cleaned, re.IGNORECASE):
         cleaned = f"https://{cleaned}"
     parsed = urlparse(cleaned)
@@ -176,12 +475,17 @@ def _fallback_parse_url(raw: str) -> UrlSignal:
     http_only = parsed.scheme.lower() == "http"
     risky_port = parsed.port not in (None, 80, 443)
     path_terms = [
-        t for t in ("login", "signin", "verify", "kyc", "update", "secure", "account", "wallet", "claim", "otp", "password", "auth")
+        t for t in ("login", "signin", "verify", "kyc", "update", "secure", "account", "wallet", "claim", "otp", "password", "auth", "airdrop", "refund", "invoice", "checkout")
         if t in (parsed.path + "?" + parsed.query).lower()
     ]
     lookalike = None
     for brand in BRAND_KEYWORDS:
-        if brand in host and not (host == f"{brand}.com" or host.endswith(f".{brand}.com") or host.endswith(f".{brand}.co.in") or host.endswith(f".{brand}.in")):
+        if brand in host and not (
+            host == f"{brand}.com"
+            or host.endswith(f".{brand}.com")
+            or host.endswith(f".{brand}.co.in")
+            or host.endswith(f".{brand}.in")
+        ):
             lookalike = brand
             break
     flags: List[str] = []
@@ -229,8 +533,9 @@ def _fallback_parse_url(raw: str) -> UrlSignal:
 def _merge_url_signals(request: AnalyzeRequest) -> List[UrlSignal]:
     merged: Dict[str, UrlSignal] = {}
     for sig in request.url_signals:
-        merged[sig.original.strip()] = sig
-    if request.url and request.url.strip():
+        if not sig.original.lower().startswith("upi://"):
+            merged[sig.original.strip()] = sig
+    if request.url and request.url.strip() and not request.url.strip().lower().startswith("upi://"):
         key = request.url.strip()
         if key not in merged:
             merged[key] = _fallback_parse_url(key)
@@ -241,19 +546,37 @@ def _merge_url_signals(request: AnalyzeRequest) -> List[UrlSignal]:
     return list(merged.values())
 
 
-def _analyze_text(text: str) -> Tuple[int, int, List[EvidenceItem], List[TextHighlight]]:
+def _analyze_text(
+    text: str,
+) -> Tuple[int, int, List[EvidenceItem], List[TextHighlight], Dict[ScamArchetypeKey, float], Dict[ScamArchetypeKey, List[str]]]:
+    archetype_scores: Dict[ScamArchetypeKey, float] = {key: 0.0 for key in ARCHETYPE_LABELS}
+    archetype_signals: Dict[ScamArchetypeKey, List[str]] = {key: [] for key in ARCHETYPE_LABELS}
+
     if not text.strip():
-        return 0, 0, [], []
+        return 0, 0, [], [], archetype_scores, archetype_signals
+
     scam_score = 0.0
     misinfo_score = 0.0
     evidence: List[EvidenceItem] = []
     highlights: List[TextHighlight] = []
 
+    # Invisible Unicode & mixed-script evasion checks
+    inv_score, inv_evidence = _detect_invisible_unicode(text)
+    mix_score, mix_evidence = _detect_mixed_script(text)
+    scam_score += inv_score + mix_score
+    evidence.extend(inv_evidence)
+    evidence.extend(mix_evidence)
+
     for rule in TEXT_RULES:
         matches = list(rule.pattern.finditer(text))
         if not matches:
             continue
-        scam_score += rule.weight + min(10.0, (len(matches) - 1) * 4.0)
+        added = rule.weight + min(10.0, (len(matches) - 1) * 4.0)
+        scam_score += added
+        if rule.archetype is not None:
+            archetype_scores[rule.archetype] += added
+            if rule.label not in archetype_signals[rule.archetype]:
+                archetype_signals[rule.archetype].append(rule.label)
         excerpts = list(dict.fromkeys(m.group(0) for m in matches))[:3]
         evidence.append(
             EvidenceItem(
@@ -313,7 +636,6 @@ def _analyze_text(text: str) -> Tuple[int, int, List[EvidenceItem], List[TextHig
                 )
             )
 
-    # Deduplicate overlapping highlight spans (prefer higher severity)
     severity_rank = {"critical": 5, "high": 4, "medium": 3, "low": 2, "info": 1}
     highlights.sort(key=lambda h: (h.start, -severity_rank.get(h.severity, 0), -(h.end - h.start)))
     non_overlapping: List[TextHighlight] = []
@@ -323,10 +645,21 @@ def _analyze_text(text: str) -> Tuple[int, int, List[EvidenceItem], List[TextHig
             non_overlapping.append(h)
             last_end = h.end
 
-    return min(100, round(scam_score)), min(100, round(misinfo_score)), evidence, non_overlapping
+    return (
+        min(100, round(scam_score)),
+        min(100, round(misinfo_score)),
+        evidence,
+        non_overlapping,
+        archetype_scores,
+        archetype_signals,
+    )
 
 
-def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[str]]:
+def _analyze_urls(
+    urls: List[UrlSignal],
+    archetype_scores: Dict[ScamArchetypeKey, float],
+    archetype_signals: Dict[ScamArchetypeKey, List[str]],
+) -> Tuple[int, List[EvidenceItem], List[str]]:
     if not urls:
         return 0, [], []
     max_url_score = 0.0
@@ -338,6 +671,15 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
         prefix = f"url-{idx}"
         if u.lookalike_brand:
             score += 42
+            target: ScamArchetypeKey = (
+                "investment_crypto"
+                if u.lookalike_brand in ("binance", "coinbase", "metamask")
+                else "fake_ecommerce"
+                if u.lookalike_brand in ("amazon", "flipkart", "myntra")
+                else "phishing_impersonation"
+            )
+            archetype_scores[target] += 36
+            archetype_signals[target].append(f"Lookalike domain ({u.lookalike_brand})")
             evidence.append(
                 EvidenceItem(
                     id=f"{prefix}-lookalike",
@@ -345,7 +687,7 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
                     status="observed",
                     severity="critical",
                     title=f"Possible brand lookalike domain ({u.lookalike_brand})",
-                    detail=f"Host `{u.host}` references '{u.lookalike_brand}' without matching the expected primary domain.",
+                    detail=f"Host `{u.host}` references '{u.lookalike_brand}' without matching the expected official domain.",
                     source="URL Signal Inspector",
                     excerpt=u.defanged,
                     weight=42,
@@ -353,6 +695,8 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
             )
         if u.has_punycode:
             score += 34
+            archetype_scores["phishing_impersonation"] += 22
+            archetype_signals["phishing_impersonation"].append("Punycode homograph URL")
             evidence.append(
                 EvidenceItem(
                     id=f"{prefix}-punycode",
@@ -368,6 +712,8 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
             )
         if u.has_userinfo:
             score += 35
+            archetype_scores["phishing_impersonation"] += 24
+            archetype_signals["phishing_impersonation"].append("Deceptive @ URL syntax")
             evidence.append(
                 EvidenceItem(
                     id=f"{prefix}-userinfo",
@@ -383,6 +729,7 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
             )
         if u.is_ip_literal:
             score += 28
+            archetype_scores["phishing_impersonation"] += 18
             evidence.append(
                 EvidenceItem(
                     id=f"{prefix}-ip",
@@ -405,7 +752,7 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
                     status="observed",
                     severity="medium",
                     title=f"High-abuse top-level domain (.{u.tld})",
-                    detail="Low-cost TLDs are frequently used for disposable phishing campaigns.",
+                    detail="Low-cost TLDs are frequently used for disposable phishing, crypto, or copycat storefront campaigns.",
                     source="URL Signal Inspector",
                     excerpt=u.host,
                     weight=18,
@@ -413,13 +760,19 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
             )
         if u.suspicious_path_terms:
             score += 18
+            if "checkout" in u.suspicious_path_terms or "shop" in u.host:
+                archetype_scores["fake_ecommerce"] += 16
+            if "airdrop" in u.suspicious_path_terms or "wallet" in u.suspicious_path_terms:
+                archetype_scores["investment_crypto"] += 18
+            if "invoice" in u.suspicious_path_terms:
+                archetype_scores["ato_bec"] += 20
             evidence.append(
                 EvidenceItem(
                     id=f"{prefix}-path",
                     category="url",
                     status="observed",
                     severity="medium",
-                    title="Account/credential keywords in URL path",
+                    title="Sensitive action keywords in URL path",
                     detail=f"Path contains sensitive keywords: {', '.join(u.suspicious_path_terms[:5])}.",
                     source="URL Signal Inspector",
                     excerpt=u.defanged,
@@ -451,7 +804,7 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
                     status="observed",
                     severity="medium",
                     title="Excessive nested subdomains",
-                    detail=f"`{u.host}` has {u.subdomain_count} subdomain levels, a common pattern to push the real domain out of view.",
+                    detail=f"`{u.host}` has {u.subdomain_count} subdomain levels, pushing the real root domain out of view.",
                     source="URL Signal Inspector",
                     excerpt=u.host,
                     weight=14,
@@ -466,7 +819,7 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
                     status="observed",
                     severity="low",
                     title="Unencrypted HTTP link",
-                    detail="Connection lacks TLS encryption; never submit credentials or personal data over plain HTTP.",
+                    detail="Connection lacks TLS encryption; never submit credentials or payment details over plain HTTP.",
                     source="URL Signal Inspector",
                     excerpt=u.defanged,
                     weight=12,
@@ -482,7 +835,7 @@ def _analyze_urls(urls: List[UrlSignal]) -> Tuple[int, List[EvidenceItem], List[
                         status="observed",
                         severity="high",
                         title=f"Newly registered domain ({u.domain_age_days} days old)",
-                        detail=f"RDAP indicates `{u.host}` was registered recently ({u.domain_created_at or 'unknown date'}). Phishing sites are often freshly created.",
+                        detail=f"RDAP indicates `{u.host}` was registered recently ({u.domain_created_at or 'unknown date'}). Phishing and fake shop domains are often brand new.",
                         source="RDAP Domain Lookup",
                         weight=28,
                     )
@@ -533,9 +886,10 @@ def _risk_band(score: int) -> RiskBand:
 
 def _build_next_steps(
     band: RiskBand,
-    breakdown: SignalBreakdown,
+    primary_archetype: Optional[ScamArchetypeKey],
     has_urls: bool,
     has_media: bool,
+    has_upi: bool,
 ) -> List[NextStep]:
     steps: List[NextStep] = []
     if band in ("critical", "elevated"):
@@ -543,17 +897,62 @@ def _build_next_steps(
             NextStep(
                 id="pause",
                 priority="immediate",
-                title="Pause — do not click, reply, or pay",
-                detail="Close the message or tab before taking any action. Urgent threats are designed to bypass calm judgment.",
+                title="Pause — do not click, reply, pay, or share codes",
+                detail="Urgent threats, massive discounts, and guaranteed profits are engineered to bypass calm verification.",
             )
         )
-    if breakdown.text_scam_score >= 25:
+    if has_upi:
+        steps.append(
+            NextStep(
+                id="upi-rule",
+                priority="immediate",
+                title="Never enter a UPI PIN to receive money or refunds",
+                detail="Scanning a QR code or entering your PIN always sends funds out — never incoming refunds or rewards.",
+            )
+        )
+    if primary_archetype == "investment_crypto":
+        steps.append(
+            NextStep(
+                id="verify-regulator",
+                priority="verify",
+                title="Check regulator registration & stop depositing",
+                detail="Verify platforms with SEBI/RBI/SEC official registries and never pay a 'withdrawal tax' to release locked profits.",
+            )
+        )
+    elif primary_archetype == "fake_ecommerce":
+        steps.append(
+            NextStep(
+                id="verify-store",
+                priority="verify",
+                title="Verify the official storefront & protect payments",
+                detail="Type the known retailer URL directly, check domain age, and avoid prepaid-only links or off-platform UPI sellers.",
+            )
+        )
+    elif primary_archetype == "job_task_scam":
+        steps.append(
+            NextStep(
+                id="verify-employer",
+                priority="verify",
+                title="Confirm the job on the company's official careers page",
+                detail="Legitimate employers never ask you to pay training fees, recharge task wallets, or join Telegram rating groups.",
+            )
+        )
+    elif primary_archetype == "ato_bec":
+        steps.append(
+            NextStep(
+                id="callback-out-of-band",
+                priority="verify",
+                title="Verify bank-detail changes via a known phone number",
+                detail="Do NOT reply to the same email thread. Call the vendor/colleague on a pre-existing verified number and rotate compromised passwords + 2FA.",
+            )
+        )
+    elif primary_archetype == "phishing_impersonation":
         steps.append(
             NextStep(
                 id="verify-channel",
                 priority="verify",
-                title="Verify through an official independent channel",
-                detail="Open your bank/service app directly or dial the official number printed on your card — never the contact details inside the message.",
+                title="Verify through the official app or helpline",
+                detail="Open your bank/service app directly or dial the number printed on your card — never contacts inside the message.",
             )
         )
     if has_urls:
@@ -561,8 +960,8 @@ def _build_next_steps(
             NextStep(
                 id="no-login-link",
                 priority="verify",
-                title="Never enter credentials via the pasted link",
-                detail="Check the registered root domain carefully (immediately before `.com`/`.in`/etc.) and avoid shortened or newly registered domains.",
+                title="Inspect the real root domain before opening links",
+                detail="Ignore misleading subdomains — read right-to-left before `.com`/`.in`/`.support` to see who truly owns the site.",
             )
         )
     if has_media:
@@ -571,24 +970,15 @@ def _build_next_steps(
                 id="reverse-image",
                 priority="verify",
                 title="Run a reverse-image search & check original source",
-                detail="Compare the image with reputable news outlets or earlier uploads to verify context, date, and whether it was cropped or edited.",
-            )
-        )
-    if breakdown.misinformation_risk_score >= 15:
-        steps.append(
-            NextStep(
-                id="cross-check-claim",
-                priority="verify",
-                title="Cross-check against two primary sources",
-                detail="Look for official advisories, peer-reviewed publications, or independent newsrooms before sharing or acting on the claim.",
+                detail="Compare the screenshot/photo with earlier uploads or reputable outlets to verify it was not edited or recycled.",
             )
         )
     steps.append(
         NextStep(
             id="preserve-vault",
             priority="protect",
-            title="Seal this evidence report in your PQC Vault",
-            detail="Encrypt and ML-DSA-65 sign this Trust Briefing client-side inside the AEGIS VAULT tab so you have a tamper-evident record.",
+            title="Seal this report in your PQC Vault or Proof Card",
+            detail="Sign with ML-DSA-65 or encrypt inside AEGIS VAULT to preserve tamper-evident evidence for reporting.",
         )
     )
     if band in ("critical", "elevated"):
@@ -596,8 +986,8 @@ def _build_next_steps(
             NextStep(
                 id="report",
                 priority="report",
-                title="Block, report, and alert anyone targeted",
-                detail="Report the sender/URL to the platform or national cybercrime helpline (e.g. 1930 / cybercrime.gov.in in India) if money or credentials were exposed.",
+                title="Report to the community ledger & cybercrime helpline",
+                detail="Flag the domain/UPI handle in AEGIS Community Lookup and report financial loss immediately (1930 / cybercrime.gov.in in India).",
             )
         )
     return steps
@@ -609,8 +999,22 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
     has_url = len(urls) > 0
     has_media = bool(request.media_signal or (request.media and request.media.base64_data))
 
-    text_score, misinfo_score, text_evidence, highlights = _analyze_text(request.text or "")
-    url_score, url_evidence, url_uncertain = _analyze_urls(urls)
+    (
+        text_score,
+        misinfo_score,
+        text_evidence,
+        highlights,
+        archetype_scores,
+        archetype_signals,
+    ) = _analyze_text(request.text or "")
+    upi_score, upi_signals, upi_evidence = _parse_upi_signals(request.text or "", request.url)
+    if upi_score > 0:
+        archetype_scores["phishing_impersonation"] += upi_score * 0.75
+        archetype_signals["phishing_impersonation"].append("UPI / QR quishing intent")
+
+    url_score, url_evidence, url_uncertain = _analyze_urls(urls, archetype_scores, archetype_signals)
+    url_score = min(100, max(url_score, upi_score))
+
     media_score, media_evidence, media_forensics, merged_media, media_uncertain = analyze_media(
         request.media_signal, request.media, max_image_bytes
     )
@@ -622,21 +1026,32 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
         misinformation_risk_score=misinfo_score,
     )
 
-    # Combine peak threat signal with corroborating secondary signals
-    scores = sorted(
-        [text_score, url_score, media_score, misinfo_score],
-        reverse=True,
+    # Ranked Top-5 global scam archetype breakdown
+    ranked_archetypes = [
+        ScamArchetypeScore(
+            key=key,
+            label=ARCHETYPE_LABELS[key],
+            score=int(min(100, round(raw_score))),
+            matched_signals=archetype_signals[key],
+        )
+        for key, raw_score in archetype_scores.items()
+    ]
+    ranked_archetypes.sort(key=lambda item: item.score, reverse=True)
+    primary_archetype: Optional[ScamArchetypeKey] = (
+        ranked_archetypes[0].key if ranked_archetypes and ranked_archetypes[0].score >= 18 else None
     )
+
+    # Combine peak threat signal with corroborating secondary signals
+    scores = sorted([text_score, url_score, media_score, misinfo_score], reverse=True)
     combined = scores[0] + 0.25 * scores[1] + 0.1 * scores[2]
-    # Multiple modalities lighting up together increases confidence of risk
-    active_high = sum(1 for s in scores if s >= 25)
-    if active_high >= 2:
+    if sum(1 for s in scores if s >= 25) >= 2:
         combined += 8.0
+    if request.source_channel == "qr" and (has_url or upi_signals):
+        combined += 6.0  # QR codes obscure destinations before scanning
     risk_score = int(max(0, min(100, round(combined))))
     band = _risk_band(risk_score)
 
-    all_evidence = text_evidence + url_evidence + media_evidence
-    # Sort high-severity observed evidence first
+    all_evidence = text_evidence + upi_evidence + url_evidence + media_evidence
     sev_order = {"critical": 5, "high": 4, "medium": 3, "low": 2, "info": 1}
     status_order = {"observed": 3, "unverified": 2, "benign": 1}
     all_evidence.sort(
@@ -647,9 +1062,8 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
     observed_count = sum(1 for e in all_evidence if e.status == "observed")
     unverified_count = sum(1 for e in all_evidence if e.status == "unverified")
 
-    # Calibrated uncertainty band (wider when inputs are sparse, unverified claims dominate, or live checks were skipped)
     margin = 10
-    if sum([has_text, has_url, has_media]) == 1:
+    if sum([has_text, has_url or bool(upi_signals), has_media]) == 1:
         margin += 4
     if unverified_count > 0:
         margin += min(12, unverified_count * 4)
@@ -672,54 +1086,52 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
     what_we_know: List[str] = []
     what_is_uncertain: List[str] = []
     if observed_count > 0:
-        what_we_know.append(f"{observed_count} concrete risk signal(s) were directly observed in the submitted content.")
+        what_we_know.append(f"{observed_count} concrete risk signal(s) matched across text, URL, UPI, or media inspectors.")
     else:
-        what_we_know.append("No high-confidence deception patterns matched the deterministic detectors.")
+        what_we_know.append("No high-confidence deception patterns matched the Top-5 scam detectors.")
+    if primary_archetype:
+        what_we_know.append(f"Closest scam archetype: {ARCHETYPE_LABELS[primary_archetype]}.")
     if has_url and any(u.rdap_status == "found" for u in urls):
         what_we_know.append("Domain registration metadata was checked via RDAP.")
     if media_forensics.ela_performed:
         what_we_know.append("Image Error Level Analysis (ELA) and metadata inspection completed locally.")
 
     if unverified_count > 0:
-        what_is_uncertain.append(f"{unverified_count} signal(s) are ambiguous or unverified — they warrant checking, not an automatic verdict.")
+        what_is_uncertain.append(f"{unverified_count} signal(s) are ambiguous or unverified — verify before deciding.")
     what_is_uncertain.extend(url_uncertain)
     what_is_uncertain.extend(media_uncertain)
     if misinfo_score > 0:
         what_is_uncertain.append("Live primary-source fact-check verification was not performed; factual claims remain unverified.")
     if not what_is_uncertain:
-        what_is_uncertain.append("Local heuristics cannot inspect live remote page content or unseen sender history.")
+        what_is_uncertain.append("Local heuristics cannot inspect live remote page contents or private sender history.")
 
     limitations = [
         "AEGIS never blindly fetches untrusted URLs from the server, so post-click webpage contents are not scanned.",
-        "Heuristic and ELA signals highlight risk indicators — they are calibrated decision support, not legal proof.",
+        "Archetype scores and ELA highlight risk indicators — treat them as calibrated decision support, not absolute proof.",
     ]
 
-    # Pick primary threat label
-    dominant = max(
-        [
-            ("Phishing / Credential Scam", max(text_score, url_score) if url_score >= 30 or text_score >= 30 else 0),
-            ("Urgency / Impersonation Scam", text_score),
-            ("Suspicious URL / Lookalike Domain", url_score),
-            ("Potential Media Manipulation", media_score),
-            ("Unverified / Misinformation Claim", misinfo_score),
-        ],
-        key=lambda item: item[1],
-    )
-    primary_threat = dominant[0] if dominant[1] >= 18 else "Low-Signal / Ambiguous Content"
+    if primary_archetype:
+        primary_threat = ARCHETYPE_LABELS[primary_archetype]
+    elif media_score >= 18:
+        primary_threat = "Potential Media Manipulation"
+    elif misinfo_score >= 15:
+        primary_threat = "Unverified / Misinformation Claim"
+    else:
+        primary_threat = "Low-Signal / Ambiguous Content"
 
     if band == "critical":
-        summary = f"High-risk deception indicators detected ({risk_score}/100, range {ci_low}–{ci_high}). Do not act on this before independent verification."
+        summary = f"High-risk {primary_threat} indicators ({risk_score}/100, range {ci_low}–{ci_high}). Pause before acting."
     elif band == "elevated":
-        summary = f"Elevated risk signals found ({risk_score}/100, range {ci_low}–{ci_high}). Several red flags match known scam or manipulation tactics."
+        summary = f"Elevated risk signals matching {primary_threat} ({risk_score}/100, range {ci_low}–{ci_high})."
     elif band == "guarded":
-        summary = f"Guarded / mixed signals ({risk_score}/100, range {ci_low}–{ci_high}). Some items need manual verification before trusting."
+        summary = f"Guarded / mixed signals ({risk_score}/100, range {ci_low}–{ci_high}). Verify independently before trusting."
     else:
-        summary = f"No strong deception markers matched ({risk_score}/100, range {ci_low}–{ci_high}). Absence of flags is not proof of safety — verify high-stakes requests."
+        summary = f"No strong Top-5 scam markers matched ({risk_score}/100, range {ci_low}–{ci_high}). Absence of flags is not proof of safety."
 
     plain_explanation = (
         f"Primary assessment: {primary_threat}. "
-        f"Observed {observed_count} concrete flag(s) and {unverified_count} uncertain/unverified cue(s). "
-        f"Because uncertainty is {uncertainty_level} (±{margin} points), treat the score as a calibrated range rather than a binary Safe/Unsafe stamp."
+        f"Observed {observed_count} concrete flag(s) and {unverified_count} unverified cue(s). "
+        f"Uncertainty is {uncertainty_level} (±{margin} points), so read this as a calibrated range instead of a binary Safe/Unsafe verdict."
     )
 
     label_seed = primary_threat if primary_threat != "Low-Signal / Ambiguous Content" else "Trust Scan Report"
@@ -728,6 +1140,9 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
         risk_score=risk_score,
         risk_band=band,
         primary_threat=primary_threat,
+        primary_archetype=primary_archetype,
+        scam_archetypes=ranked_archetypes,
+        upi_signals=upi_signals,
         summary=summary,
         plain_language_explanation=plain_explanation,
         signal_breakdown=breakdown,
@@ -745,8 +1160,8 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
         url_signals=urls,
         media_signal=merged_media,
         media_forensics=media_forensics,
-        next_steps=_build_next_steps(band, breakdown, has_url, has_media),
+        next_steps=_build_next_steps(band, primary_archetype, has_url, has_media, bool(upi_signals)),
         llm=LlmMeta(),
         recommended_vault_label=f"{label_seed} ({risk_score}/100)",
-        analyzed_inputs={"text": has_text, "url": has_url, "media": has_media},
+        analyzed_inputs={"text": has_text, "url": has_url or bool(upi_signals), "media": has_media},
     )

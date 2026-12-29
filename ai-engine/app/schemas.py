@@ -17,6 +17,19 @@ Category = Literal[
     "media",
     "misinformation",
     "source",
+    "investment",
+    "ecommerce",
+    "job_scam",
+    "ato_bec",
+    "quishing",
+    "evasion",
+]
+ScamArchetypeKey = Literal[
+    "phishing_impersonation",
+    "investment_crypto",
+    "fake_ecommerce",
+    "job_task_scam",
+    "ato_bec",
 ]
 
 
@@ -73,6 +86,7 @@ class AnalyzeRequest(BaseModel):
     text: str = Field(default="", max_length=20_000)
     url: Optional[str] = Field(default=None, max_length=2_048)
     context: Optional[str] = Field(default=None, max_length=1_000)
+    source_channel: Optional[Literal["web", "sms", "qr", "extension", "email"]] = None
     url_signals: List[UrlSignal] = Field(default_factory=list)
     media_signal: Optional[MediaSignal] = None
     media: Optional[MediaPayload] = None
@@ -117,6 +131,22 @@ class SignalBreakdown(BaseModel):
     misinformation_risk_score: int = 0
 
 
+class ScamArchetypeScore(BaseModel):
+    key: ScamArchetypeKey
+    label: str
+    score: int
+    matched_signals: List[str] = Field(default_factory=list)
+
+
+class UpiPaymentSignal(BaseModel):
+    raw: str
+    payee_address: Optional[str] = None
+    payee_name: Optional[str] = None
+    amount: Optional[str] = None
+    note: Optional[str] = None
+    flags: List[str] = Field(default_factory=list)
+
+
 class MediaForensicsResult(BaseModel):
     analyzed: bool = False
     format: Optional[str] = None
@@ -150,6 +180,9 @@ class AnalyzeResponse(BaseModel):
     risk_score: int
     risk_band: RiskBand
     primary_threat: str
+    primary_archetype: Optional[ScamArchetypeKey] = None
+    scam_archetypes: List[ScamArchetypeScore] = Field(default_factory=list)
+    upi_signals: List[UpiPaymentSignal] = Field(default_factory=list)
     summary: str
     plain_language_explanation: str
     signal_breakdown: SignalBreakdown
