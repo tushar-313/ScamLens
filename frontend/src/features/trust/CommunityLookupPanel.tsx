@@ -1,5 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  HelpCircleIcon,
+} from "../../components/Icons";
+import {
   ARCHETYPE_DISPLAY_LABELS,
   trustApi,
   type CommunityLookupResult,
@@ -18,12 +23,12 @@ const ARCHETYPE_OPTIONS: ScamArchetypeKey[] = [
 export default function CommunityLookupPanel() {
   const [summary, setSummary] = useState<CommunitySummary | null>(null);
   const [query, setQuery] = useState("");
-  const [lookupResult, setLookupResult] = useState<CommunityLookupResult | null>(
-    null,
-  );
+  const [lookupResult, setLookupResult] =
+    useState<CommunityLookupResult | null>(null);
   const [reportIndicator, setReportIndicator] = useState("");
-  const [reportCategory, setReportCategory] =
-    useState<ScamArchetypeKey>("phishing_impersonation");
+  const [reportCategory, setReportCategory] = useState<ScamArchetypeKey>(
+    "phishing_impersonation",
+  );
   const [reportNote, setReportNote] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,7 +38,7 @@ export default function CommunityLookupPanel() {
       const data = await trustApi.community();
       setSummary(data);
     } catch {
-      setNotice("Could not load community trust ledger from port 3001.");
+      setNotice("Could not reach the community ledger on port 3001.");
     }
   }
 
@@ -50,7 +55,7 @@ export default function CommunityLookupPanel() {
       const res = await trustApi.lookupCommunity(query);
       setLookupResult(res);
     } catch {
-      setNotice("Lookup failed.");
+      setNotice("Lookup request failed. Confirm the backend is running.");
     } finally {
       setBusy(false);
     }
@@ -68,13 +73,13 @@ export default function CommunityLookupPanel() {
         note: reportNote,
       });
       setNotice(
-        `Reported ${rec.defangedIndicator} (total reports: ${rec.reportCount}, SHA3-256: ${rec.sha3Hash.slice(0, 12)}…).`,
+        `Added report for ${rec.defangedIndicator} (${rec.reportCount} total).`,
       );
       setReportIndicator("");
       setReportNote("");
       await refresh();
     } catch {
-      setNotice("Could not submit report.");
+      setNotice("Could not submit report. Check the indicator and try again.");
     } finally {
       setBusy(false);
     }
@@ -82,108 +87,115 @@ export default function CommunityLookupPanel() {
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-xl border border-aegis-border bg-aegis-panel p-6 md:p-8">
-        <div className="gold-bar absolute left-0 top-0 h-full w-1.5" />
-        <p className="font-mono text-xs uppercase tracking-[0.22em] text-aegis-gold">
-          Privacy-Preserving SHA3-256 Threat Ledger
-        </p>
-        <h2 className="mt-2 text-3xl font-bold text-white">
-          Community-Verified <span className="text-aegis-gold">Trust Lookup</span>
-        </h2>
-        <p className="mt-3 max-w-3xl text-sm text-aegis-muted">
-          Check domains, links, or UPI handles against crowd-reported scam indicators —
-          hashed locally with <code className="text-aegis-gold-soft">SHA3-256</code> so
-          raw private messages are never stored.
-        </p>
+      <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div className="max-w-2xl space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
+            Community trust lookup
+          </h1>
+          <p className="text-sm leading-relaxed text-aegis-secondary">
+            Check or report domains, links, and UPI handles using normalized{" "}
+            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+              SHA3-256
+            </code>{" "}
+            hashes. Raw private messages are never stored.
+          </p>
+        </div>
+
         {summary && (
-          <div className="mt-5 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-lg border border-aegis-gold/35 bg-black/60 p-3">
-              <p className="font-mono text-[10px] uppercase text-aegis-gold">
-                Total Reports
+          <div className="flex items-center gap-6 border-l border-aegis-border pl-5 text-sm">
+            <div>
+              <p className="tabular font-mono text-xl font-semibold text-white">
+                {summary.totalIndicators}
               </p>
-              <p className="mt-1 font-mono text-2xl font-bold text-white">
+              <p className="text-xs text-aegis-muted">Indicators</p>
+            </div>
+            <div>
+              <p className="tabular font-mono text-xl font-semibold text-aegis-gold">
                 {summary.totalReports}
               </p>
+              <p className="text-xs text-aegis-muted">Reports</p>
             </div>
-            {ARCHETYPE_OPTIONS.map((key) => (
-              <div
-                key={key}
-                className="rounded-lg border border-aegis-border bg-black/60 p-3"
-              >
-                <p className="truncate font-mono text-[10px] uppercase text-zinc-400">
-                  {ARCHETYPE_DISPLAY_LABELS[key]}
-                </p>
-                <p className="mt-1 font-mono text-xl font-bold text-aegis-gold-soft">
-                  {summary.byCategory[key]}
-                </p>
-              </div>
-            ))}
           </div>
         )}
-      </section>
+      </header>
 
       {notice && (
-        <p
+        <div
           role="status"
-          className="rounded-lg border border-aegis-gold/40 bg-aegis-gold/10 px-4 py-2.5 text-sm text-aegis-gold-soft"
+          className="flex items-center gap-2.5 rounded-lg border border-aegis-gold/30 bg-aegis-gold/10 px-4 py-3 text-sm text-aegis-gold-soft"
         >
-          {notice}
-        </p>
+          <CheckCircleIcon width={16} height={16} className="shrink-0" />
+          <span>{notice}</span>
+        </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Lookup */}
-        <section className="rounded-xl border border-aegis-border bg-aegis-panel p-6">
-          <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-            Lookup Domain, URL, or UPI Handle
-          </h3>
-          <form onSubmit={(e) => void handleLookup(e)} className="mt-4 flex gap-2">
+        <section className="ui-panel p-6">
+          <h2 className="text-base font-semibold text-white">
+            Check an indicator
+          </h2>
+          <p className="mt-1 text-xs text-aegis-muted">
+            Paste a URL, domain, or UPI handle to check existing reports.
+          </p>
+          <form onSubmit={(e) => void handleLookup(e)} className="mt-4 flex gap-2.5">
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. hdfc-kyc-verify.support or refund-desk@ybl"
-              className="flex-1 rounded-lg border border-aegis-border bg-black/70 px-3 py-2.5 font-mono text-xs text-white focus:border-aegis-gold focus:outline-none"
+              placeholder="domain.example or name@upi"
+              className="ui-input flex-1 px-3 py-2 font-mono text-xs"
+              aria-label="Indicator to look up"
             />
             <button
               type="submit"
               disabled={busy || !query.trim()}
-              className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase"
+              className="ui-btn-primary shrink-0"
             >
               Check
             </button>
           </form>
 
           {lookupResult && (
-            <div className="mt-4 rounded-lg border border-aegis-border bg-black/60 p-4 font-mono text-xs">
+            <div className="mt-5 border-t border-aegis-border pt-4">
               {lookupResult.matched && lookupResult.record ? (
                 <div className="space-y-2">
-                  <span className="inline-block rounded border border-red-500/45 bg-red-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-red-300">
-                    {lookupResult.status.replaceAll("_", " ")}
-                  </span>
-                  <p className="text-sm font-bold text-white">
+                  <div className="flex items-center gap-2 text-sm font-medium text-red-300">
+                    <AlertTriangleIcon width={16} height={16} />
+                    <span>
+                      {lookupResult.status === "community_verified"
+                        ? "Verified scam report"
+                        : "Reported by community"}
+                    </span>
+                  </div>
+                  <p className="font-mono text-sm font-medium text-white">
                     {lookupResult.record.defangedIndicator}
                   </p>
-                  <p className="text-zinc-300">{lookupResult.record.note}</p>
-                  <p className="text-[11px] text-aegis-gold-soft">
-                    Category: {ARCHETYPE_DISPLAY_LABELS[lookupResult.record.category]} ·{" "}
+                  <p className="text-xs leading-relaxed text-aegis-secondary">
+                    {lookupResult.record.note}
+                  </p>
+                  <p className="tabular text-xs text-aegis-muted">
+                    {ARCHETYPE_DISPLAY_LABELS[lookupResult.record.category]} ·{" "}
                     {lookupResult.record.reportCount} report(s) ·{" "}
                     {lookupResult.record.verifiedCount} verified
                   </p>
-                  <p className="truncate text-[10px] text-zinc-500">
+                  <p className="truncate font-mono text-[11px] text-aegis-muted">
                     SHA3-256: {lookupResult.sha3Hash}
                   </p>
                 </div>
               ) : (
-                <div className="space-y-1">
-                  <span className="inline-block rounded border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-[10px] uppercase text-sky-300">
-                    Unseen Indicator
-                  </span>
-                  <p className="mt-1 text-zinc-300">
-                    No community reports yet for{" "}
-                    <span className="text-white">{lookupResult.queryNormalized}</span>.
-                    Unseen does not mean safe — run a full scan first.
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-sm font-medium text-sky-300">
+                    <HelpCircleIcon width={16} height={16} />
+                    <span>No reports yet</span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-aegis-secondary">
+                    Nothing matched{" "}
+                    <code className="font-mono text-white">
+                      {lookupResult.queryNormalized}
+                    </code>
+                    . Absence of reports does not confirm safety — inspect it in
+                    the Scanner.
                   </p>
-                  <p className="truncate text-[10px] text-zinc-500">
+                  <p className="truncate font-mono text-[11px] text-aegis-muted">
                     SHA3-256: {lookupResult.sha3Hash}
                   </p>
                 </div>
@@ -192,90 +204,129 @@ export default function CommunityLookupPanel() {
           )}
         </section>
 
-        {/* Submit Report */}
-        <section className="rounded-xl border border-aegis-border bg-aegis-panel p-6">
-          <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-            Report a Scam Indicator
-          </h3>
+        <section className="ui-panel p-6">
+          <h2 className="text-base font-semibold text-white">
+            Report an indicator
+          </h2>
+          <p className="mt-1 text-xs text-aegis-muted">
+            Submit only the suspicious domain, URL, or UPI ID — omit personal
+            details.
+          </p>
           <form onSubmit={(e) => void handleReport(e)} className="mt-4 space-y-3">
-            <input
-              value={reportIndicator}
-              onChange={(e) => setReportIndicator(e.target.value)}
-              placeholder="Domain, URL, or UPI ID (no personal data)"
-              required
-              className="w-full rounded-lg border border-aegis-border bg-black/70 px-3 py-2 font-mono text-xs text-white focus:border-aegis-gold focus:outline-none"
-            />
-            <select
-              value={reportCategory}
-              onChange={(e) =>
-                setReportCategory(e.target.value as ScamArchetypeKey)
-              }
-              className="w-full rounded-lg border border-aegis-border bg-black/70 px-3 py-2 text-xs text-white focus:border-aegis-gold focus:outline-none"
-            >
-              {ARCHETYPE_OPTIONS.map((key) => (
-                <option key={key} value={key}>
-                  {ARCHETYPE_DISPLAY_LABELS[key]}
-                </option>
-              ))}
-            </select>
-            <input
-              value={reportNote}
-              onChange={(e) => setReportNote(e.target.value)}
-              placeholder="Brief anonymized note (e.g. Asked for OTP / prepaid task)"
-              maxLength={200}
-              className="w-full rounded-lg border border-aegis-border bg-black/70 px-3 py-2 text-xs text-white focus:border-aegis-gold focus:outline-none"
-            />
+            <div>
+              <label htmlFor="report-indicator" className="ui-label">
+                Domain, URL, or UPI ID
+              </label>
+              <input
+                id="report-indicator"
+                value={reportIndicator}
+                onChange={(e) => setReportIndicator(e.target.value)}
+                placeholder="https://suspicious.example or handle@upi"
+                required
+                className="ui-input px-3 py-2 font-mono text-xs"
+              />
+            </div>
+            <div>
+              <label htmlFor="report-category" className="ui-label">
+                Category
+              </label>
+              <select
+                id="report-category"
+                value={reportCategory}
+                onChange={(e) =>
+                  setReportCategory(e.target.value as ScamArchetypeKey)
+                }
+                className="ui-input px-3 py-2 text-sm"
+              >
+                {ARCHETYPE_OPTIONS.map((key) => (
+                  <option key={key} value={key}>
+                    {ARCHETYPE_DISPLAY_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="report-note" className="ui-label">
+                Short note (optional)
+              </label>
+              <input
+                id="report-note"
+                value={reportNote}
+                onChange={(e) => setReportNote(e.target.value)}
+                placeholder="e.g. Requested OTP after urgent suspension notice"
+                maxLength={200}
+                className="ui-input px-3 py-2 text-sm"
+              />
+            </div>
             <button
               type="submit"
-              disabled={busy}
-              className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase"
+              disabled={busy || !reportIndicator.trim()}
+              className="ui-btn-primary"
             >
-              Submit to Ledger
+              Submit report
             </button>
           </form>
         </section>
       </div>
 
-      {/* Recent Feed */}
       {summary && (
-        <section className="rounded-xl border border-aegis-border bg-aegis-panel p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-              Recent Anonymized Community Indicators
-            </h3>
-            <span className="font-mono text-[10px] text-zinc-500">
-              In-memory SHA3-256 ledger
+        <section className="ui-panel overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-aegis-border px-6 py-4">
+            <h2 className="text-sm font-semibold text-white">
+              Recent reported indicators
+            </h2>
+            <span className="text-xs text-aegis-muted">
+              In-memory session ledger
             </span>
           </div>
+
           {summary.recent.length === 0 ? (
-            <p className="rounded-lg border border-aegis-border bg-black/50 p-4 text-sm text-aegis-muted">
-              No indicators reported yet. Submit a domain or UPI handle above (or flag
-              one from a scan) to populate the ledger.
-            </p>
+            <div className="px-6 py-10 text-center">
+              <p className="text-sm font-medium text-zinc-200">
+                The ledger is empty
+              </p>
+              <p className="mt-1 text-xs text-aegis-muted">
+                Report a suspicious domain or UPI handle above, or flag one
+                directly from Scanner results.
+              </p>
+            </div>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {summary.recent.map((rec) => (
-                <div
-                  key={rec.sha3Hash}
-                  className="rounded-lg border border-aegis-border bg-black/60 p-4 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded border border-red-500/35 bg-red-500/10 px-2 py-0.5 font-mono text-[10px] uppercase text-red-300">
-                      {rec.reportCount} {rec.reportCount === 1 ? "report" : "reports"}
-                    </span>
-                    <span className="font-mono text-[10px] text-zinc-500">
-                      {rec.indicatorType.toUpperCase()}
-                    </span>
-                  </div>
-                  <p className="mt-2 truncate font-mono font-bold text-aegis-gold-soft">
-                    {rec.defangedIndicator}
-                  </p>
-                  <p className="mt-1 text-[11px] text-zinc-400">
-                    {ARCHETYPE_DISPLAY_LABELS[rec.category]}
-                  </p>
-                  <p className="mt-1.5 text-[11px] text-aegis-muted">{rec.note}</p>
-                </div>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-aegis-border text-xs text-aegis-muted">
+                  <tr>
+                    <th className="px-6 py-3 font-medium">Indicator</th>
+                    <th className="px-4 py-3 font-medium">Category</th>
+                    <th className="px-4 py-3 font-medium">Type</th>
+                    <th className="px-4 py-3 text-right font-medium">Reports</th>
+                    <th className="px-6 py-3 font-medium">Note</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-aegis-border">
+                  {summary.recent.map((rec) => (
+                    <tr
+                      key={rec.sha3Hash}
+                      className="transition hover:bg-white/[0.02]"
+                    >
+                      <td className="px-6 py-3 font-mono text-xs text-aegis-gold-soft">
+                        {rec.defangedIndicator}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-zinc-200">
+                        {ARCHETYPE_DISPLAY_LABELS[rec.category]}
+                      </td>
+                      <td className="px-4 py-3 text-xs uppercase text-aegis-muted">
+                        {rec.indicatorType}
+                      </td>
+                      <td className="tabular px-4 py-3 text-right font-mono text-xs text-white">
+                        {rec.reportCount}
+                      </td>
+                      <td className="max-w-xs truncate px-6 py-3 text-xs text-aegis-secondary">
+                        {rec.note}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </section>

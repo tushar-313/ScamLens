@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { CheckCircleIcon, LockIcon } from "../../components/Icons";
 import type { KeyBundle } from "../../lib/crypto/format";
 import { generateKeyBundle } from "../../lib/crypto/foundation";
 import type { AccountSession } from "../../services/auth";
@@ -44,11 +45,12 @@ export default function VaultPanel({
   const [keySet, setKeySet] = useState<VaultKeySetDto | null>(null);
   const [bundle, setBundle] = useState<KeyBundle | null>(null);
   const [records, setRecords] = useState<VaultRecordMeta[]>([]);
-  const [opened, setOpened] = useState<Record<string, DecryptedVaultRecord>>({});
+  const [opened, setOpened] = useState<Record<string, DecryptedVaultRecord>>(
+    {},
+  );
   const [vaultNotice, setVaultNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Key setup flow
   const [pendingSetup, setPendingSetup] = useState<{
     bundle: KeyBundle;
     mnemonic: string;
@@ -59,17 +61,15 @@ export default function VaultPanel({
   } | null>(null);
   const [wordA, setWordA] = useState("");
   const [wordB, setWordB] = useState("");
-
-  // Unlock flow
   const [unlockMnemonic, setUnlockMnemonic] = useState("");
 
-  // Record editor
   const [title, setTitle] = useState(draft?.title ?? "");
   const [body, setBody] = useState(draft?.body ?? "");
 
-  // Local browser-only PQC Sandbox (works without Postgres!)
   const [sandboxBusy, setSandboxBusy] = useState(false);
-  const [sandboxResult, setSandboxResult] = useState<SandboxResult | null>(null);
+  const [sandboxResult, setSandboxResult] = useState<SandboxResult | null>(
+    null,
+  );
   const [sandboxError, setSandboxError] = useState("");
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export default function VaultPanel({
     ]);
     if (!ok) {
       setVaultNotice(
-        `Confirmation words did not match words #${idxA + 1} and #${idxB + 1}.`,
+        `Confirmation words did not match #${idxA + 1} and #${idxB + 1}.`,
       );
       return;
     }
@@ -141,7 +141,7 @@ export default function VaultPanel({
       setSession({ ...session, state: "key-setup-complete" });
       setPendingSetup(null);
       setVaultNotice(
-        "PQC keyset registered (ML-KEM-768 + ML-DSA-65). Vault unlocked in memory.",
+        "Keyset registered (ML-KEM-768 + ML-DSA-65). Vault unlocked in memory.",
       );
     } catch (err) {
       setVaultNotice(
@@ -165,7 +165,7 @@ export default function VaultPanel({
       );
       setBundle(unlocked);
       setUnlockMnemonic("");
-      setVaultNotice("Vault unlocked locally. Keys stay in browser memory only.");
+      setVaultNotice("Vault unlocked in browser memory.");
     } catch {
       setVaultNotice("Invalid recovery phrase or key mismatch.");
     } finally {
@@ -180,7 +180,7 @@ export default function VaultPanel({
     setVaultNotice("");
     try {
       const payload: DecryptedVaultRecord = {
-        title: title.trim() || "Evidence Report",
+        title: title.trim() || "Evidence report",
         body: body.trim(),
         kind: draft ? "evidence-report" : "secret",
         savedAt: new Date().toISOString(),
@@ -199,7 +199,7 @@ export default function VaultPanel({
       setBody("");
       onClearDraft();
       setVaultNotice(
-        `Sealed & ML-DSA-65 signed (${encrypted.envelopeBytes} bytes ciphertext stored on server).`,
+        `Stored signed ciphertext (${encrypted.envelopeBytes} bytes).`,
       );
     } catch (err) {
       setVaultNotice(
@@ -252,7 +252,7 @@ export default function VaultPanel({
       const userId = crypto.randomUUID();
       const keySetId = crypto.randomUUID();
       const payload: DecryptedVaultRecord = {
-        title: title.trim() || "PQC Verification Record",
+        title: title.trim() || "PQC verification record",
         body:
           body.trim() ||
           "Client-side ML-KEM-768 + AES-256-GCM encrypted and ML-DSA-65 signed record.",
@@ -278,7 +278,7 @@ export default function VaultPanel({
         verifiedDecrypted: decrypted,
       });
     } catch {
-      setSandboxError("Local PQC crypto test failed in this browser.");
+      setSandboxError("Local PQC test failed in this browser.");
     } finally {
       setSandboxBusy(false);
     }
@@ -286,77 +286,79 @@ export default function VaultPanel({
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-xl border border-aegis-border bg-aegis-panel p-6 md:p-8">
-        <div className="gold-bar absolute left-0 top-0 h-full w-1.5" />
-        <p className="font-mono text-xs uppercase tracking-[0.22em] text-aegis-gold">
-          Signature Edge · Existing AEGIS VAULT
-        </p>
-        <h2 className="mt-2 text-3xl font-bold text-white">
-          Post-Quantum <span className="text-aegis-gold">Evidence &amp; Secret Vault</span>
-        </h2>
-        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-aegis-muted">
-          Seal flagged scam evidence reports or sensitive notes completely client-side
-          with NIST FIPS 203 (<code className="text-aegis-gold-soft">ML-KEM-768</code>),{" "}
-          <code className="text-aegis-gold-soft">AES-256-GCM</code>,{" "}
-          <code className="text-aegis-gold-soft">SHA3-256</code>, and FIPS 204 signatures (
-          <code className="text-aegis-gold-soft">ML-DSA-65</code>). The backend stores
-          only zero-knowledge ciphertext.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2 font-mono text-[11px]">
-          <span
-            className={`rounded-full border px-3 py-1 ${
-              status?.databaseConnected
-                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                : "border-amber-500/35 bg-amber-500/10 text-amber-300"
-            }`}
-          >
-            PostgreSQL Storage:{" "}
-            {status?.databaseConnected ? "CONNECTED" : "OFFLINE (SANDBOX READY)"}
-          </span>
-          <span className="rounded-full border border-aegis-border bg-black/60 px-3 py-1 text-zinc-300">
-            ML-KEM-768 · ML-DSA-65 · AES-256-GCM
-          </span>
+      <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div className="max-w-2xl space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
+            Post-quantum evidence vault
+          </h1>
+          <p className="text-sm leading-relaxed text-aegis-secondary">
+            Encrypt reports and notes client-side with{" "}
+            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+              ML-KEM-768
+            </code>
+            ,{" "}
+            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+              AES-256-GCM
+            </code>
+            , and{" "}
+            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+              ML-DSA-65
+            </code>{" "}
+            signatures.
+          </p>
         </div>
-      </section>
+
+        <span className="ui-pill">
+          <span
+            className={`h-2 w-2 rounded-full ${
+              status?.databaseConnected ? "bg-emerald-400" : "bg-amber-400"
+            }`}
+          />
+          <span className="text-aegis-secondary">
+            {status?.databaseConnected
+              ? "PostgreSQL connected"
+              : "Database offline (local mode)"}
+          </span>
+        </span>
+      </header>
 
       {draft && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-aegis-gold/40 bg-aegis-gold/10 px-4 py-3 text-sm text-aegis-gold-soft">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-aegis-gold/30 bg-aegis-gold/10 px-4 py-3 text-sm text-aegis-gold-soft">
           <span>
-            Loaded Trust Briefing ready to seal: <strong>{draft.title}</strong>
+            Loaded report ready to encrypt: <strong>{draft.title}</strong>
           </span>
           <button
             type="button"
             onClick={onClearDraft}
             className="text-xs underline hover:text-white"
           >
-            Clear draft
+            Clear
           </button>
         </div>
       )}
 
-      {/* Tamper-proof signed .aegis proof card */}
       <ProofCardPanel proofSource={proofSource} />
 
-      {/* Local Instant PQC Sandbox — works with zero DB setup for live pitch demos */}
-      <section className="rounded-xl border border-aegis-gold/30 bg-aegis-panel p-6">
+      <section className="ui-panel p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-xl">
-            <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-              Live Browser PQC Proof (No Database Required)
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-aegis-muted">
-              Generates fresh ephemeral ML-KEM-768 + ML-DSA-65 keys right in this tab,
-              encapsulates &amp; encrypts the report below with AES-256-GCM, signs the
-              canonical CBOR envelope, then verifies the signature and decrypts it back.
+          <div className="max-w-xl space-y-1">
+            <h2 className="text-base font-semibold text-white">
+              Local round-trip encryption check
+            </h2>
+            <p className="text-xs leading-relaxed text-aegis-secondary">
+              Generates ephemeral ML-KEM-768 and ML-DSA-65 keys in memory,
+              encrypts and signs a record envelope, verifies the signature, and
+              decrypts it back — no database required.
             </p>
           </div>
           <button
             type="button"
             disabled={sandboxBusy}
             onClick={() => void runPqcSandbox()}
-            className="gold-button rounded-lg px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition disabled:opacity-50"
+            className="ui-btn-secondary"
           >
-            {sandboxBusy ? "Sealing…" : "Run PQC Seal & Verify Demo"}
+            <LockIcon width={14} height={14} />
+            {sandboxBusy ? "Running…" : "Run PQC round-trip"}
           </button>
         </div>
 
@@ -365,30 +367,54 @@ export default function VaultPanel({
         )}
 
         {sandboxResult && (
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-aegis-border bg-black/70 p-4 font-mono text-[11px]">
-              <p className="text-aegis-gold">SERVER SEES (CIPHERTEXT ENVELOPE)</p>
-              <p className="mt-2 break-all text-zinc-400">
+          <div className="mt-5 grid gap-6 border-t border-aegis-border pt-5 md:grid-cols-2">
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-aegis-muted">
+                Ciphertext stored on server
+              </p>
+              <p className="break-all font-mono text-xs leading-relaxed text-aegis-secondary">
                 {sandboxResult.envelopePreview}…
               </p>
-              <div className="mt-3 grid grid-cols-2 gap-1 text-zinc-300">
-                <span>Envelope: {sandboxResult.envelopeBytes} B</span>
-                <span>KEM ct: {sandboxResult.kemCiphertextBytes} B</span>
-                <span>ML-DSA sig: {sandboxResult.signatureBytes} B</span>
-                <span className="text-emerald-300">Signature: VERIFIED ✓</span>
-              </div>
-              <p className="mt-2 truncate text-[10px] text-zinc-500">
-                SHA3-256 Fingerprint: {sandboxResult.fingerprintHex}
+              <dl className="tabular grid grid-cols-2 gap-2 pt-2 text-xs">
+                <div>
+                  <dt className="text-aegis-muted">Envelope</dt>
+                  <dd className="font-mono text-white">
+                    {sandboxResult.envelopeBytes} B
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-aegis-muted">KEM ciphertext</dt>
+                  <dd className="font-mono text-white">
+                    {sandboxResult.kemCiphertextBytes} B
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-aegis-muted">ML-DSA signature</dt>
+                  <dd className="font-mono text-white">
+                    {sandboxResult.signatureBytes} B
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-aegis-muted">Status</dt>
+                  <dd className="inline-flex items-center gap-1 text-emerald-300">
+                    <CheckCircleIcon width={13} height={13} />
+                    Verified
+                  </dd>
+                </div>
+              </dl>
+              <p className="truncate font-mono text-[11px] text-aegis-muted">
+                SHA3-256: {sandboxResult.fingerprintHex}
               </p>
             </div>
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4 text-xs">
-              <p className="font-mono text-[11px] text-emerald-300">
-                BROWSER DECRYPTED (AFTER SIGNATURE CHECK)
+
+            <div className="space-y-2 border-t border-aegis-border pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
+              <p className="text-xs font-medium text-emerald-300">
+                Decrypted in browser after signature check
               </p>
-              <p className="mt-2 font-semibold text-white">
+              <p className="text-sm font-medium text-white">
                 {sandboxResult.verifiedDecrypted.title}
               </p>
-              <pre className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-zinc-300">
+              <pre className="max-h-36 overflow-auto whitespace-pre-wrap rounded-md border border-aegis-border bg-aegis-well p-3 font-mono text-xs text-aegis-secondary">
                 {sandboxResult.verifiedDecrypted.body}
               </pre>
             </div>
@@ -396,13 +422,12 @@ export default function VaultPanel({
         )}
       </section>
 
-      {/* Account Auth & Persistent PostgreSQL PQC Vault */}
       <div className="grid gap-6 lg:grid-cols-2">
         <AuthPanel onSessionChange={handleSessionChange} />
 
-        <section className="rounded-xl border border-aegis-border bg-aegis-panel p-6">
-          <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-            Persistent Encrypted Vault
+        <section className="ui-panel p-6">
+          <h2 className="text-base font-semibold text-white">
+            Persistent encrypted vault
           </h2>
           {vaultNotice && (
             <p
@@ -414,25 +439,25 @@ export default function VaultPanel({
           )}
 
           {!session && (
-            <p className="mt-4 text-sm text-aegis-muted">
-              Sign in (requires PostgreSQL) to register a permanent PQC keyset and store
-              signed evidence reports across sessions.
+            <p className="mt-3 text-sm leading-relaxed text-aegis-secondary">
+              Sign in (requires PostgreSQL) to register a persistent PQC keyset
+              and save encrypted records across sessions.
             </p>
           )}
 
           {session && session.state === "registered" && !pendingSetup && (
             <div className="mt-4 space-y-3">
-              <p className="text-sm text-zinc-300">
-                Generate your post-quantum identity keys (ML-KEM-768 + ML-DSA-65) and a
-                24-word BIP-39 recovery phrase.
+              <p className="text-sm text-aegis-secondary">
+                Generate your post-quantum identity keys and a 24-word BIP-39
+                recovery phrase.
               </p>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void startKeySetup()}
-                className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider"
+                className="ui-btn-primary"
               >
-                Generate PQC Keys
+                Generate keys
               </button>
             </div>
           )}
@@ -443,37 +468,40 @@ export default function VaultPanel({
               className="mt-4 space-y-4"
             >
               <p className="text-xs text-aegis-gold-soft">
-                Save this 24-word recovery phrase offline (never sent to the server):
+                Save this 24-word recovery phrase offline (never sent to the
+                server):
               </p>
-              <div className="rounded-lg border border-aegis-gold/30 bg-black p-3 font-mono text-xs leading-6 text-white">
+              <div className="rounded-lg border border-aegis-border-strong bg-aegis-well p-3 font-mono text-xs leading-6 text-white">
                 {pendingSetup.mnemonic}
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <label className="text-xs text-zinc-300">
-                  Word #{pendingSetup.checkIndexes[0] + 1}
+                <div>
+                  <label htmlFor="word-a" className="ui-label">
+                    Word #{pendingSetup.checkIndexes[0] + 1}
+                  </label>
                   <input
+                    id="word-a"
                     required
                     value={wordA}
                     onChange={(e) => setWordA(e.target.value)}
-                    className="mt-1 w-full rounded border border-aegis-border bg-black px-2.5 py-2 text-xs text-white"
+                    className="ui-input px-2.5 py-2 text-xs"
                   />
-                </label>
-                <label className="text-xs text-zinc-300">
-                  Word #{pendingSetup.checkIndexes[1] + 1}
+                </div>
+                <div>
+                  <label htmlFor="word-b" className="ui-label">
+                    Word #{pendingSetup.checkIndexes[1] + 1}
+                  </label>
                   <input
+                    id="word-b"
                     required
                     value={wordB}
                     onChange={(e) => setWordB(e.target.value)}
-                    className="mt-1 w-full rounded border border-aegis-border bg-black px-2.5 py-2 text-xs text-white"
+                    className="ui-input px-2.5 py-2 text-xs"
                   />
-                </label>
+                </div>
               </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase"
-              >
-                Confirm &amp; Register Keyset
+              <button type="submit" disabled={busy} className="ui-btn-primary">
+                Confirm &amp; register keyset
               </button>
             </form>
           )}
@@ -483,23 +511,20 @@ export default function VaultPanel({
               onSubmit={(event) => void unlockVault(event)}
               className="mt-4 space-y-3"
             >
-              <p className="text-xs text-zinc-300">
-                Enter your 24-word recovery phrase to unwrap your keys locally in memory:
-              </p>
+              <label htmlFor="unlock-phrase" className="ui-label">
+                24-word recovery phrase
+              </label>
               <textarea
+                id="unlock-phrase"
                 rows={3}
                 required
                 value={unlockMnemonic}
                 onChange={(e) => setUnlockMnemonic(e.target.value)}
-                placeholder="word1 word2 ... word24"
-                className="w-full rounded-lg border border-aegis-border bg-black p-2.5 font-mono text-xs text-white"
+                placeholder="word1 word2 … word24"
+                className="ui-input px-3 py-2 font-mono text-xs"
               />
-              <button
-                type="submit"
-                disabled={busy}
-                className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase"
-              >
-                Unlock Vault Locally
+              <button type="submit" disabled={busy} className="ui-btn-primary">
+                Unlock vault
               </button>
             </form>
           )}
@@ -510,66 +535,75 @@ export default function VaultPanel({
                 onSubmit={(event) => void sealRecordToServer(event)}
                 className="space-y-3"
               >
-                <input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Report title"
-                  required
-                  className="w-full rounded-lg border border-aegis-border bg-black px-3 py-2 text-xs text-white"
-                />
-                <textarea
-                  rows={4}
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder="Trust briefing or secret note to encrypt & sign..."
-                  required
-                  className="w-full rounded-lg border border-aegis-border bg-black px-3 py-2 font-mono text-xs text-white"
-                />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase"
-                >
-                  Encrypt, Sign &amp; Store
+                <div>
+                  <label htmlFor="vault-title" className="ui-label">
+                    Title
+                  </label>
+                  <input
+                    id="vault-title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Report or note title"
+                    required
+                    className="ui-input px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="vault-body" className="ui-label">
+                    Content
+                  </label>
+                  <textarea
+                    id="vault-body"
+                    rows={4}
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    placeholder="Encrypted client-side before upload…"
+                    required
+                    className="ui-input px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+                <button type="submit" disabled={busy} className="ui-btn-primary">
+                  Encrypt, sign &amp; store
                 </button>
               </form>
 
-              <div className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Stored Records ({records.length})
+              <div className="divide-y divide-aegis-border border-t border-aegis-border">
+                <p className="py-2 text-xs font-medium text-aegis-muted">
+                  Stored records ({records.length})
                 </p>
                 {records.map((rec) => {
                   const dec = opened[rec.recordId];
                   return (
-                    <div
-                      key={rec.recordId}
-                      className="rounded-lg border border-aegis-border bg-black/60 p-3 text-xs"
-                    >
+                    <div key={rec.recordId} className="space-y-2 py-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-zinc-300">
-                          {dec ? dec.title : `${rec.recordId.slice(0, 8)}… (sealed)`}
+                        <span className="font-mono text-zinc-200">
+                          {dec
+                            ? dec.title
+                            : `${rec.recordId.slice(0, 8)}… (encrypted)`}
                         </span>
-                        <div className="flex gap-2">
+                        <div className="flex gap-3">
                           {!dec && (
                             <button
                               type="button"
-                              onClick={() => void openStoredRecord(rec.recordId)}
-                              className="text-aegis-gold hover:underline"
+                              onClick={() =>
+                                void openStoredRecord(rec.recordId)
+                              }
+                              className="text-aegis-gold-soft hover:underline"
                             >
-                              Verify &amp; Open
+                              Verify &amp; open
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => void removeRecord(rec)}
-                            className="text-red-400 hover:underline"
+                            className="text-red-300 hover:underline"
                           >
                             Delete
                           </button>
                         </div>
                       </div>
                       {dec && (
-                        <pre className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-zinc-300">
+                        <pre className="max-h-36 overflow-auto whitespace-pre-wrap rounded border border-aegis-border bg-aegis-well p-2.5 font-mono text-xs text-aegis-secondary">
                           {dec.body}
                         </pre>
                       )}

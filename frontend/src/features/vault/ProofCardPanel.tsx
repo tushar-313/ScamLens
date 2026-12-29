@@ -1,6 +1,13 @@
 import { sha3_256 } from "@noble/hashes/sha3.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { useEffect, useState, type ChangeEvent } from "react";
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  FileCheckIcon,
+  UploadIcon,
+  XCircleIcon,
+} from "../../components/Icons";
 import type { TrustAnalysisResult } from "../../services/trust";
 import {
   base64UrlToBytes,
@@ -71,7 +78,6 @@ function buildPayload(source: TrustAnalysisResult): ProofPayload {
 function verifyProofJson(rawJson: string): {
   valid: boolean;
   reason: string;
-  bundle?: SignedProofBundle;
 } {
   try {
     const parsed = JSON.parse(rawJson) as SignedProofBundle;
@@ -89,8 +95,8 @@ function verifyProofJson(rawJson: string): {
     if (computedHash !== parsed.sha3_256) {
       return {
         valid: false,
-        reason: "SHA3-256 digest mismatch — report content was modified after signing.",
-        bundle: parsed,
+        reason:
+          "SHA3-256 digest mismatch — report content was modified after signing.",
       };
     }
     const ok = ml_dsa65.verify(
@@ -102,13 +108,11 @@ function verifyProofJson(rawJson: string): {
       ? {
           valid: true,
           reason:
-            "Authentic — SHA3-256 digest and ML-DSA-65 post-quantum signature verified offline.",
-          bundle: parsed,
+            "SHA3-256 digest and ML-DSA-65 signature verified offline.",
         }
       : {
           valid: false,
-          reason: "INVALID ML-DSA-65 signature — proof cannot be trusted.",
-          bundle: parsed,
+          reason: "Invalid ML-DSA-65 signature — proof cannot be trusted.",
         };
   } catch {
     return { valid: false, reason: "Invalid JSON or malformed proof envelope." };
@@ -129,14 +133,7 @@ export default function ProofCardPanel({ proofSource }: Props) {
   const [busy, setBusy] = useState(false);
 
   function generateSignedProof(source?: TrustAnalysisResult | null) {
-    if (!source) {
-      setVerification({
-        valid: false,
-        reason:
-          "Run a scan in Trust Assistant and click \"Sign .aegis Proof\" to generate a real signed report.",
-      });
-      return;
-    }
+    if (!source) return;
     setBusy(true);
     try {
       const payload = buildPayload(source);
@@ -177,7 +174,7 @@ export default function ProofCardPanel({ proofSource }: Props) {
     } catch {
       setVerification({
         valid: false,
-        reason: "Could not tamper JSON — check format first.",
+        reason: "Could not modify JSON — check format first.",
       });
     }
   }
@@ -208,47 +205,51 @@ export default function ProofCardPanel({ proofSource }: Props) {
   }
 
   return (
-    <section className="rounded-xl border border-aegis-gold/35 bg-aegis-panel p-6">
+    <section className="ui-panel p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-            Tamper-Proof .aegis Proof Card (ML-DSA-65 Offline Sign &amp; Verify)
-          </p>
-          <p className="mt-1.5 text-xs leading-relaxed text-aegis-muted">
-            Export any Trust Briefing as a post-quantum signed proof bundle. Anyone can
-            verify it offline — click <strong>Simulate Tampering</strong> to flip the risk
-            score and watch verification fail immediately.
+        <div className="max-w-2xl space-y-1">
+          <h2 className="text-base font-semibold text-white">
+            Signed proof card verifier
+          </h2>
+          <p className="text-xs leading-relaxed text-aegis-secondary">
+            Export an inspection as a SHA3-256 hashed, ML-DSA-65 signed{" "}
+            <code className="font-mono text-aegis-gold-soft">.aegis.json</code>{" "}
+            bundle and verify it offline. Changing even one digit breaks the
+            signature.
           </p>
         </div>
+
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             disabled={busy || !proofSource}
             onClick={() => generateSignedProof(proofSource)}
-            className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider disabled:opacity-45"
+            className="ui-btn-primary"
           >
-            {proofSource ? "Re-Sign Current Report" : "Scan First to Sign"}
+            <FileCheckIcon width={14} height={14} />
+            {proofSource ? "Re-sign report" : "Run a scan to sign"}
           </button>
           {bundleJson && (
             <button
               type="button"
               onClick={downloadProof}
-              className="rounded-lg border border-aegis-gold/40 px-3 py-2 text-xs text-aegis-gold-soft hover:bg-aegis-gold/10"
+              className="ui-btn-secondary"
             >
-              Download .aegis.json
+              Download JSON
             </button>
           )}
         </div>
       </div>
 
-      <div className="mt-5 space-y-3">
+      <div className="mt-5 space-y-3 border-t border-aegis-border pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-            Verify Proof Envelope (Editable for Tamper Test)
-          </span>
+          <label htmlFor="proof-json" className="ui-label mb-0">
+            Proof envelope
+          </label>
           <div className="flex flex-wrap gap-2">
-            <label className="cursor-pointer rounded border border-aegis-border px-2.5 py-1 font-mono text-[10px] text-zinc-300 hover:border-aegis-gold/50">
-              Upload .aegis.json
+            <label className="ui-btn-secondary cursor-pointer py-1 text-xs">
+              <UploadIcon width={13} height={13} />
+              Upload
               <input
                 type="file"
                 accept=".json,application/json"
@@ -260,45 +261,54 @@ export default function ProofCardPanel({ proofSource }: Props) {
               type="button"
               disabled={!verifyInput.trim()}
               onClick={simulateTamper}
-              className="rounded border border-red-500/45 bg-red-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-red-300 hover:bg-red-500/20 disabled:opacity-40"
+              className="ui-btn-ghost py-1 text-xs text-red-300 hover:bg-red-500/10 hover:text-red-200 disabled:opacity-40"
             >
-              Simulate Tampering
+              <AlertTriangleIcon width={13} height={13} />
+              Test tamper
             </button>
             <button
               type="button"
               disabled={!verifyInput.trim()}
               onClick={() => setVerification(verifyProofJson(verifyInput))}
-              className="rounded border border-emerald-500/45 bg-emerald-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-40"
+              className="ui-btn-secondary py-1 text-xs"
             >
-              Verify Offline
+              Verify offline
             </button>
           </div>
         </div>
 
         <textarea
+          id="proof-json"
           rows={7}
           value={verifyInput}
           onChange={(e) => {
             setVerifyInput(e.target.value);
             setVerification(null);
           }}
-          placeholder='Run a scan in Trust Assistant and click "Sign .aegis Proof", or paste a .aegis.json bundle to verify...'
-          className="w-full rounded-lg border border-aegis-border bg-black/75 p-3 font-mono text-[11px] text-zinc-200 focus:border-aegis-gold focus:outline-none"
+          placeholder="Run an inspection in Scanner and choose Sign proof, or paste a .aegis.json bundle to verify…"
+          className="ui-input px-3.5 py-2.5 font-mono text-xs"
         />
 
         {verification && (
           <div
             role="status"
-            className={`rounded-lg border px-4 py-3 font-mono text-xs ${
+            className={`flex items-center gap-2.5 rounded-lg border px-4 py-3 text-xs ${
               verification.valid
-                ? "border-emerald-500/45 bg-emerald-500/10 text-emerald-200"
-                : "border-red-500/50 bg-red-500/15 text-red-200"
+                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+                : "border-red-500/40 bg-red-500/10 text-red-200"
             }`}
           >
-            <strong>
-              {verification.valid ? "✓ PROOF VERIFIED:" : "✕ TAMPER DETECTED:"}
-            </strong>{" "}
-            {verification.reason}
+            {verification.valid ? (
+              <CheckCircleIcon width={16} height={16} className="shrink-0" />
+            ) : (
+              <XCircleIcon width={16} height={16} className="shrink-0" />
+            )}
+            <span>
+              <strong>
+                {verification.valid ? "Verified:" : "Verification failed:"}
+              </strong>{" "}
+              {verification.reason}
+            </span>
           </div>
         )}
       </div>

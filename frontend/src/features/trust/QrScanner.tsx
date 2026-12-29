@@ -1,5 +1,6 @@
 import jsQR from "jsqr";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { QrCodeIcon, UploadIcon } from "../../components/Icons";
 
 interface Props {
   onDecoded: (payload: string) => void;
@@ -31,7 +32,7 @@ export default function QrScanner({ onDecoded }: Props) {
 
   function handleDecoded(data: string) {
     setDecoded(data);
-    setStatus("QR decoded locally — running safety inspection.");
+    setStatus("Decoded locally. Running inspection…");
     stopCamera();
     onDecoded(data);
   }
@@ -49,7 +50,7 @@ export default function QrScanner({ onDecoded }: Props) {
         canvas.height = img.height;
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          setStatus("Canvas unavailable in this browser.");
+          setStatus("Canvas is unavailable in this browser.");
           return;
         }
         ctx.drawImage(img, 0, 0);
@@ -58,7 +59,7 @@ export default function QrScanner({ onDecoded }: Props) {
         if (result?.data) {
           handleDecoded(result.data);
         } else {
-          setStatus("No readable QR code found in that image. Try a clearer crop.");
+          setStatus("No readable QR code found. Try a clearer crop.");
         }
       };
       img.onerror = () => setStatus("Could not load that image file.");
@@ -103,25 +104,32 @@ export default function QrScanner({ onDecoded }: Props) {
         rafRef.current = requestAnimationFrame(scanFrame);
       });
     } catch {
-      setStatus("Camera permission denied or unavailable. Upload a QR screenshot instead.");
+      setStatus("Camera unavailable or denied. Upload a QR screenshot instead.");
     }
   }
 
   return (
-    <div className="rounded-lg border border-aegis-gold/30 bg-black/70 p-4">
+    <div className="rounded-lg border border-aegis-border-strong bg-aegis-well p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-aegis-gold">
-            QR / Quishing Scanner
-          </p>
-          <p className="mt-1 text-xs text-aegis-muted">
-            Decodes URLs and <code className="text-aegis-gold-soft">upi://pay</code> QR
-            codes locally in your browser before you ever open them.
-          </p>
+        <div className="flex items-start gap-2.5">
+          <QrCodeIcon
+            width={16}
+            height={16}
+            className="mt-0.5 shrink-0 text-aegis-gold"
+          />
+          <div>
+            <p className="text-sm font-medium text-white">QR code decoder</p>
+            <p className="text-xs text-aegis-muted">
+              Decodes URLs and{" "}
+              <code className="font-mono text-aegis-gold-soft">upi://pay</code>{" "}
+              intents locally before opening.
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <label className="cursor-pointer rounded-md border border-aegis-gold/40 bg-aegis-gold/10 px-3 py-1.5 font-mono text-[11px] font-semibold text-aegis-gold-soft hover:bg-aegis-gold/20">
-            Upload QR Image
+          <label className="ui-btn-secondary cursor-pointer">
+            <UploadIcon width={14} height={14} />
+            Upload image
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
@@ -132,9 +140,9 @@ export default function QrScanner({ onDecoded }: Props) {
           <button
             type="button"
             onClick={() => (cameraOn ? stopCamera() : void startCamera())}
-            className="rounded-md border border-aegis-border px-3 py-1.5 font-mono text-[11px] text-zinc-200 hover:border-aegis-gold/60"
+            className="ui-btn-ghost"
           >
-            {cameraOn ? "Stop Camera" : "Scan with Camera"}
+            {cameraOn ? "Stop camera" : "Use camera"}
           </button>
         </div>
       </div>
@@ -151,11 +159,11 @@ export default function QrScanner({ onDecoded }: Props) {
       )}
 
       {status && (
-        <p className="mt-2 font-mono text-[11px] text-aegis-gold-soft">{status}</p>
+        <p className="mt-2.5 text-xs text-aegis-gold-soft">{status}</p>
       )}
       {decoded && (
-        <p className="mt-2 break-all rounded border border-aegis-border bg-aegis-panel px-2.5 py-1.5 font-mono text-[11px] text-emerald-300">
-          Decoded: {decoded}
+        <p className="mt-2 break-all rounded-md border border-aegis-border bg-aegis-panel px-3 py-2 font-mono text-xs text-emerald-300">
+          {decoded}
         </p>
       )}
     </div>

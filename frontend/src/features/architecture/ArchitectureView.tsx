@@ -1,90 +1,112 @@
+import { GlobeIcon, LockIcon, ScanIcon, ShieldIcon } from "../../components/Icons";
+
+const SERVICES = [
+  {
+    icon: GlobeIcon,
+    title: "Web App & Chrome Extension",
+    summary:
+      "React, Vite, and Tailwind frontend paired with a Manifest V3 browser companion for active-tab and right-click scanning.",
+    details: [
+      "Message, URL, QR/UPI code, and screenshot inspection",
+      "Calibrated risk score with uncertainty interval",
+      "Local QR decoding via jsQR before opening links",
+    ],
+  },
+  {
+    icon: ShieldIcon,
+    title: "Trust Gateway API",
+    summary:
+      "Node.js and Express gateway that normalizes inputs, checks domain age and file headers, and hosts the SHA3-256 community ledger.",
+    details: [
+      "Safe URL defanging and lookalike/homograph checks",
+      "SSRF-safe RDAP domain-age lookup with timeout",
+      "Magic-byte MIME verification and SHA3-256 hashing",
+    ],
+  },
+  {
+    icon: ScanIcon,
+    title: "AI Analysis Engine",
+    summary:
+      "FastAPI detector scoring the top five global scam patterns, UPI quishing intents, Unicode evasion, and image compression anomalies.",
+    details: [
+      "Deterministic text rules with character-span highlights",
+      "Pixel-level Error Level Analysis (ELA) preview",
+      "Optional Gemini or OpenAI explanation enrichment",
+    ],
+  },
+];
+
 export default function ArchitectureView() {
   return (
-    <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-xl border border-aegis-border bg-aegis-panel p-6 md:p-8">
-        <div className="gold-bar absolute left-0 top-0 h-full w-1.5" />
-        <p className="font-mono text-xs uppercase tracking-[0.22em] text-aegis-gold">
-          Three Services · One Clear Data Path
+    <div className="space-y-10">
+      <header className="max-w-2xl space-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
+          System architecture
+        </h1>
+        <p className="text-sm leading-relaxed text-aegis-secondary">
+          Three services handle inspection in sequence while keeping raw user
+          secrets client-side. Untrusted URLs are never fetched blindly by the
+          server.
         </p>
-        <h2 className="mt-2 text-3xl font-bold text-white">
-          How <span className="text-aegis-gold">AEGIS TRUST</span> &amp; its{" "}
-          <span className="text-aegis-gold">PQC Vault Edge</span> Work
-        </h2>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-aegis-muted">
-          AEGIS TRUST delivers explainable scam, URL, claim, and media risk analysis —
-          while integrating the AEGIS VAULT post-quantum cryptography module as a
-          zero-knowledge evidence locker.
-        </p>
+      </header>
+
+      <section className="ui-panel divide-y divide-aegis-border md:grid md:grid-cols-3 md:divide-x md:divide-y-0">
+        {SERVICES.map((svc) => {
+          const Icon = svc.icon;
+          return (
+            <div key={svc.title} className="space-y-4 p-6">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-aegis-border-strong bg-aegis-panel-2 text-aegis-gold">
+                <Icon width={18} height={18} />
+              </span>
+              <div className="space-y-1.5">
+                <h2 className="text-base font-semibold text-white">
+                  {svc.title}
+                </h2>
+                <p className="text-sm leading-relaxed text-aegis-secondary">
+                  {svc.summary}
+                </p>
+              </div>
+              <ul className="space-y-2 border-t border-aegis-border pt-4 text-xs leading-relaxed text-aegis-muted">
+                {svc.details.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </section>
 
-      <div className="grid gap-5 md:grid-cols-3">
-        {[
-          {
-            step: "01 · FRONTEND",
-            title: "React + Vite + Tailwind",
-            items: [
-              "Multi-format input: text, links & screenshots",
-              "Calibrated risk gauge with confidence bounds",
-              "Inline evidence highlights & ELA heatmap toggle",
-              "Client-side ML-KEM-768 / ML-DSA-65 encryption",
-            ],
-          },
-          {
-            step: "02 · TRUST GATEWAY API",
-            title: "Node.js + Express + TS",
-            items: [
-              "Safe URL defanging, homograph & lookalike checks",
-              "SSRF-safe RDAP domain-age lookups",
-              "Magic-byte MIME verification & SHA3-256 hashing",
-              "PostgreSQL-backed Auth & ciphertext-only Vault API",
-            ],
-          },
-          {
-            step: "03 · AI ENGINE",
-            title: "FastAPI + Pillow + NumPy",
-            items: [
-              "Urgency, impersonation & credential-scam rules",
-              "Pixel-level Error Level Analysis (ELA) forensics",
-              "Explicit uncertainty modeling (observed vs. unverified)",
-              "Optional Gemini / OpenAI plain-language enrichment",
-            ],
-          },
-        ].map((card) => (
-          <section
-            key={card.step}
-            className="rounded-xl border border-aegis-border bg-aegis-panel p-6"
-          >
-            <p className="font-mono text-xs tracking-[0.2em] text-aegis-gold">
-              {card.step}
+      <section className="ui-panel flex flex-col gap-5 p-6 md:flex-row md:items-start md:justify-between md:p-7">
+        <div className="flex items-start gap-4">
+          <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-aegis-gold/30 bg-aegis-gold/10 text-aegis-gold">
+            <LockIcon width={18} height={18} />
+          </span>
+          <div className="max-w-2xl space-y-1.5">
+            <h2 className="text-base font-semibold text-white">
+              Post-quantum evidence vault
+            </h2>
+            <p className="text-sm leading-relaxed text-aegis-secondary">
+              Flagged reports can be sealed client-side in the browser using{" "}
+              <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+                ML-KEM-768
+              </code>
+              ,{" "}
+              <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+                AES-256-GCM
+              </code>
+              , and{" "}
+              <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+                SHA3-256
+              </code>
+              , signed with{" "}
+              <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+                ML-DSA-65
+              </code>
+              . Exported proof cards verify offline without a server; persistent
+              vault storage stores ciphertext only.
             </p>
-            <h3 className="mt-2 text-lg font-bold text-white">{card.title}</h3>
-            <ul className="mt-4 space-y-2 text-xs leading-relaxed text-aegis-muted">
-              {card.items.map((item) => (
-                <li key={item} className="flex gap-2">
-                  <span className="text-aegis-gold">▸</span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-
-      <section className="rounded-xl border border-aegis-gold/30 bg-aegis-panel p-6">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-          Signature Edge · Post-Quantum Evidence Vault
-        </p>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-zinc-300">
-          When users flag a scam message, phishing link, or doctored screenshot, they can
-          seal the entire Trust Briefing inside the integrated{" "}
-          <strong className="text-aegis-gold-soft">AEGIS VAULT</strong>. Every record is
-          encrypted locally in the browser using{" "}
-          <code className="text-aegis-gold">ML-KEM-768</code> (NIST FIPS 203),{" "}
-          <code className="text-aegis-gold">AES-256-GCM</code>, and{" "}
-          <code className="text-aegis-gold">SHA3-256</code>, then signed with{" "}
-          <code className="text-aegis-gold">ML-DSA-65</code> (NIST FIPS 204) — so the
-          backend stores only tamper-evident ciphertext.
-        </p>
+          </div>
+        </div>
       </section>
     </div>
   );

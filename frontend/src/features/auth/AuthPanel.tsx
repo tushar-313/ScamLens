@@ -20,7 +20,7 @@ function errorMessage(error: unknown): string {
     if (error.code === "INVALID_REQUEST")
       return "Check the email and password fields.";
     if (error.code === "DATABASE_UNAVAILABLE")
-      return "PostgreSQL is not connected yet. You can still test the local PQC Sandbox below.";
+      return "PostgreSQL is not connected. The offline proof verifier and local sandbox remain available.";
   }
   return "The request could not be completed. Try again later.";
 }
@@ -99,51 +99,19 @@ export default function AuthPanel({ onSessionChange }: Props) {
   }
 
   return (
-    <section
-      className="rounded-xl border border-aegis-border bg-aegis-panel p-6"
-      aria-label="Account access"
-    >
-      <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-        Account Access
-      </h2>
-      {notice && (
-        <p
-          role="status"
-          className="mt-4 rounded-lg border border-aegis-gold/35 bg-aegis-gold/10 px-3.5 py-2.5 text-sm text-aegis-gold-soft"
-        >
-          {notice}
-        </p>
-      )}
-      {session ? (
-        <div className="mt-5 space-y-4">
-          <p className="text-sm text-zinc-200">
-            {session.state === "registered"
-              ? "Account registered. Complete PQC key setup below to unlock your evidence vault."
-              : "Account setup complete. Unlock your PQC vault with your 24-word recovery phrase."}
-          </p>
-          <p className="font-mono text-xs text-aegis-muted">
-            Session expires {new Date(session.expiresAt).toLocaleString()}.
-          </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void logout()}
-            className="rounded-lg border border-aegis-border px-4 py-2 text-sm text-zinc-200 transition hover:border-aegis-gold hover:text-aegis-gold disabled:opacity-50"
-          >
-            Sign out
-          </button>
-        </div>
-      ) : (
-        <div className="mt-5">
-          <div className="flex gap-2">
+    <section className="ui-panel p-6" aria-label="Account access">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-white">Account access</h2>
+        {!session && (
+          <div className="flex gap-1">
             <button
               type="button"
               onClick={() => setMode("login")}
               aria-pressed={mode === "login"}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
                 mode === "login"
-                  ? "bg-aegis-gold text-black"
-                  : "border border-aegis-border text-zinc-300 hover:border-aegis-gold/50"
+                  ? "bg-aegis-gold/15 text-aegis-gold-soft"
+                  : "text-aegis-muted hover:text-white"
               }`}
             >
               Sign in
@@ -152,58 +120,95 @@ export default function AuthPanel({ onSessionChange }: Props) {
               type="button"
               onClick={() => setMode("register")}
               aria-pressed={mode === "register"}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
                 mode === "register"
-                  ? "bg-aegis-gold text-black"
-                  : "border border-aegis-border text-zinc-300 hover:border-aegis-gold/50"
+                  ? "bg-aegis-gold/15 text-aegis-gold-soft"
+                  : "text-aegis-muted hover:text-white"
               }`}
             >
               Register
             </button>
           </div>
-          <form
-            onSubmit={(event) => void submit(event)}
-            className="mt-5 space-y-4"
+        )}
+      </div>
+
+      {notice && (
+        <p
+          role="status"
+          className="mt-4 rounded-lg border border-aegis-gold/30 bg-aegis-gold/10 px-3.5 py-2.5 text-xs text-aegis-gold-soft"
+        >
+          {notice}
+        </p>
+      )}
+
+      {session ? (
+        <div className="mt-5 space-y-4">
+          <p className="text-sm text-aegis-secondary">
+            {session.state === "registered"
+              ? "Account registered. Complete key setup to unlock the vault."
+              : "Key setup complete. Enter your 24-word recovery phrase to unlock."}
+          </p>
+          <p className="tabular text-xs text-aegis-muted">
+            Session expires {new Date(session.expiresAt).toLocaleString()}.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void logout()}
+            className="ui-btn-secondary"
           >
-            <label className="block text-sm text-zinc-300">
-              Email
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="mt-1.5 block w-full rounded-lg border border-aegis-border bg-black/70 px-3.5 py-2.5 text-white focus:border-aegis-gold focus:outline-none"
-              />
-            </label>
-            <label className="block text-sm text-zinc-300">
-              Password
-              <input
-                type="password"
-                autoComplete={
-                  mode === "register" ? "new-password" : "current-password"
-                }
-                required
-                minLength={mode === "register" ? 12 : undefined}
-                maxLength={128}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="mt-1.5 block w-full rounded-lg border border-aegis-border bg-black/70 px-3.5 py-2.5 text-white focus:border-aegis-gold focus:outline-none"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={busy}
-              className="gold-button rounded-lg px-5 py-2.5 text-sm font-bold transition disabled:opacity-50"
-            >
-              {busy
-                ? "Working…"
-                : mode === "login"
-                  ? "Sign in"
-                  : "Create account"}
-            </button>
-          </form>
+            Sign out
+          </button>
         </div>
+      ) : (
+        <form
+          onSubmit={(event) => void submit(event)}
+          className="mt-5 space-y-4"
+        >
+          <div>
+            <label htmlFor="auth-email" className="ui-label">
+              Email
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className="ui-input px-3.5 py-2"
+            />
+          </div>
+          <div>
+            <label htmlFor="auth-password" className="ui-label">
+              Password
+            </label>
+            <input
+              id="auth-password"
+              type="password"
+              autoComplete={
+                mode === "register" ? "new-password" : "current-password"
+              }
+              required
+              minLength={mode === "register" ? 12 : undefined}
+              maxLength={128}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="ui-input px-3.5 py-2"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="ui-btn-primary"
+          >
+            {busy
+              ? "Working…"
+              : mode === "login"
+                ? "Sign in"
+                : "Create account"}
+          </button>
+        </form>
       )}
     </section>
   );
