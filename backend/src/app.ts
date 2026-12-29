@@ -1,21 +1,43 @@
-import express from "express";
+import express, { Router } from "express";
 import type { AppConfig } from "./config/env.js";
 import type { AuthRepository } from "./auth/repository.js";
 import type { AuthService } from "./auth/service.js";
 import { errorHandler, sendError } from "./middleware/errors.js";
 import { createAuthRouter } from "./routes/auth.js";
+import { createTrustRouter } from "./routes/trust.js";
 import { createVaultKeySetRouter } from "./routes/vault-keyset.js";
 import { createVaultRecordRouter } from "./routes/vault-records.js";
 import type { VaultKeySetRepository } from "./vault/keyset-repository.js";
 import type { VaultRecordRepository } from "./vault/record-repository.js";
 
+function databaseUnavailableRouter(): Router {
+  const router = Router();
+  router.use((_request, response) => {
+    sendError(
+      response,
+      503,
+      "DATABASE_UNAVAILABLE",
+      "PostgreSQL is not connected. Trust Assistant scans still work, while accounts and PQC Vault require PostgreSQL.",
+    );
+  });
+  return router;
+}
+
+export interface CreateAppOptions {
+  fetchImpl?: typeof fetch;
+}
+
 export function createApp(
   config: AppConfig,
-  repository: AuthRepository,
-  service: AuthService,
-  keySetRepository: VaultKeySetRepository,
-  recordRepository: VaultRecordRepository,
+  repository?: AuthRepository,
+  service?: AuthService,
+  keySetRepository?: VaultKeySetRepository,
+  recordRepository?: VaultRecordRepository,
+  options: CreateAppOptions = {},
 ) {
+  const databaseConnected = Boolean(
+    repository && service && keySetRepository && recordRepository,
+  );
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", config.TRUST_PROXY_HOPS);
@@ -49,24 +71,47 @@ export function createApp(
     }
     next();
   });
+
   app.use(
-    "/vault",
-    createVaultKeySetRouter(config, repository, keySetRepository),
+    "/trust",
+    createTrustRouter(config, {
+      databaseConnected,
+      fetchImpl: options.fetchImpl,
+    }),
   );
-  app.use(
-    "/vault",
-    createVaultRecordRouter(
-      config,
-      repository,
-      keySetRepository,
-      recordRepository,
-    ),
-  );
+
+  if (repository && service && keySetRepository && recordRepository) {
+    app.use(
+      "/vault",
+      createVaultKeySetRouter(config, repository, keySetRepository),
+    );
+    app.use(
+      "/vault",
+      createVaultRecordRouter(
+        config,
+        repository,
+        keySetRepository,
+        recordRepository,
+      ),
+    );
+  } else {
+    app.use("/vault", databaseUnavailableRouter());
+  }
+
   app.use(express.json({ limit: "8kb", strict: true }));
   app.get("/health", (_request, response) =>
-    response.json({ status: "ok", service: "backend" }),
+    response.json({
+      status: "ok",
+      service: "backend",
+      databaseConnected,
+    }),
   );
-  app.use("/auth", createAuthRouter(config, repository, service));
+
+  if (repository && service) {
+    app.use("/auth", createAuthRouter(config, repository, service));
+  } else {
+    app.use("/auth", databaseUnavailableRouter());
+  }
   app.use(errorHandler);
   return app;
 }

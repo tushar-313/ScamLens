@@ -1,14 +1,23 @@
 import { z } from "zod";
 
+const booleanString = z
+  .enum(["true", "false", "1", "0"])
+  .optional()
+  .transform((value) =>
+    value === undefined ? true : value === "true" || value === "1",
+  );
+
 const schema = z
   .object({
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
-    DATABASE_URL: z.string().min(1),
+    DATABASE_URL: z.string().min(1).optional(),
     HOST: z.string().default("127.0.0.1"),
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
     FRONTEND_ORIGIN: z.url().default("http://127.0.0.1:5173"),
+    AI_ENGINE_URL: z.url().default("http://127.0.0.1:8000"),
+    ENABLE_RDAP_LOOKUP: booleanString,
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(2).default(0),
   })
   .superRefine((value, context) => {

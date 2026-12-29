@@ -11,28 +11,44 @@ import { VaultRecordRepository } from "./vault/record-repository.js";
 
 config({ path: new URL("../.env", import.meta.url) });
 const settings = readConfig();
-const pool = new Pool({ connectionString: settings.DATABASE_URL });
 
-try {
-  await runMigrations(pool);
-  await getDummyVerifier();
-  const repository = new AuthRepository(pool);
-  const service = new AuthService(repository);
-  const keySetRepository = new VaultKeySetRepository(pool);
-  const recordRepository = new VaultRecordRepository(pool);
-  const app = createApp(
-    settings,
-    repository,
-    service,
-    keySetRepository,
-    recordRepository,
+let pool: Pool | undefined;
+let repository: AuthRepository | undefined;
+let service: AuthService | undefined;
+let keySetRepository: VaultKeySetRepository | undefined;
+let recordRepository: VaultRecordRepository | undefined;
+
+if (settings.DATABASE_URL) {
+  pool = new Pool({ connectionString: settings.DATABASE_URL });
+  try {
+    await runMigrations(pool);
+    await getDummyVerifier();
+    repository = new AuthRepository(pool);
+    service = new AuthService(repository);
+    keySetRepository = new VaultKeySetRepository(pool);
+    recordRepository = new VaultRecordRepository(pool);
+    console.info("PostgreSQL connected; PQC Vault and Auth enabled");
+  } catch {
+    // Connection errors can contain credentials; keep output generic.
+    console.warn(
+      "PostgreSQL unavailable; starting Trust Gateway in stateless mode (Auth & PQC Vault disabled until DB is ready).",
+    );
+    await pool.end().catch(() => undefined);
+    pool = undefined;
+  }
+} else {
+  console.info(
+    "DATABASE_URL not set; starting Trust Gateway in stateless mode (Auth & PQC Vault require PostgreSQL).",
   );
-  app.listen(settings.PORT, settings.HOST, () =>
-    console.info(`Backend listening on ${settings.HOST}:${settings.PORT}`),
-  );
-} catch {
-  // Connection errors can contain credentials; keep startup output generic.
-  console.error("Backend startup failed");
-  await pool.end();
-  process.exitCode = 1;
 }
+
+const app = createApp(
+  settings,
+  repository,
+  service,
+  keySetRepository,
+  recordRepository,
+);
+app.listen(settings.PORT, settings.HOST, () =>
+  console.info(`Backend listening on ${settings.HOST}:${settings.PORT}`),
+);
