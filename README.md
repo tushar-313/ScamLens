@@ -1,40 +1,64 @@
-# AEGIS VAULT
+# AEGIS TRUST
 
-**Dual-Layer Zero-Trust Protection** · Team Apex! · CodeSolstice '26
+**Digital Trust & Risk Assistant · Post-Quantum Evidence Vault** · Team Apex! · CodeSolstice '26 (NSUT Delhi)
 
-AEGIS VAULT is a hackathon prototype exploring a changing PIN keypad and a client-encrypted secret vault designed around post-quantum key encapsulation.
+AEGIS TRUST helps users inspect suspicious **messages/claims**, **URLs**, and **screenshots/media** with **inline evidence highlights**, **calibrated uncertainty bounds** (separating observed red flags from unverified cues), and **practical next steps**.
+
+Its signature edge integrates the existing **AEGIS VAULT** module: client-side **ML-KEM-768 + AES-256-GCM + SHA3-256** encryption signed with **ML-DSA-65** (NIST FIPS 203 & 204) to seal tamper-evident evidence reports and secrets.
 
 ## Status
 
-| Area                                                                  | Status                                             |
-| --------------------------------------------------------------------- | -------------------------------------------------- |
-| React startup, Express and FastAPI health endpoints                   | Scaffolded                                         |
-| Isolated browser cryptographic foundation and browser checks          | Implemented and tested in supported local browsers |
-| PostgreSQL-backed account authentication, lifecycle, and browser view | Implemented and tested locally                     |
-| Vault integration, keypad, privacy guard, experiment                  | Planned                                            |
+| Area                                                                        | Status |
+| --------------------------------------------------------------------------- | ------ |
+| Trust Assistant UI (text highlights, URL forensics, ELA heatmap, playbook)  | Built  |
+| Trust Gateway API (URL signals, SSRF-safe RDAP, EXIF/magic bytes, SHA3-256) | Built  |
+| FastAPI AI Engine (deterministic scoring, ELA forensics, optional LLM hook) | Built  |
+| PQC Evidence Vault (live browser sandbox + PostgreSQL keyset/record API)    | Built  |
 
-This scaffold is not a secure vault. Do not store real secrets yet.
+## Run Locally
 
-## Services and setup
-
-Requirements: Node.js 20.19+ or 22.12+, npm, Python 3.9+, and PostgreSQL 16+ for the account API.
+Requirements: Node.js 20.19+ or 22.12+, npm, Python 3.9+. PostgreSQL 16+ is **optional** (only needed for persistent accounts and server-stored PQC Vault records; Trust Assistant scans and the live PQC Browser Sandbox work with zero database setup).
 
 ```bash
 npm install
-npm run dev:frontend
-npm run migrate -w backend
-npm run dev:backend
 python3 -m venv ai-engine/.venv
 ai-engine/.venv/bin/python -m pip install -r ai-engine/requirements.txt
-cd ai-engine && .venv/bin/python -m uvicorn app.main:app --reload --port 8000
 ```
 
-Before starting the backend, provision a local PostgreSQL database and user, copy `backend/.env.example` to `backend/.env`, and set its `DATABASE_URL`. Backend startup also applies pending migrations. Migration 002 converts existing `pending` and `verified` users to `registered` and removes verification tokens. The frontend runs at `http://127.0.0.1:5173`, backend health at `http://127.0.0.1:3001/health`, and AI health at `http://127.0.0.1:8000/health`. Registration can be followed immediately by login; no email verification or email delivery is used. Run `npm run build`, `npm run lint`, and `npm run format:check` for checks.
+Start the three services in separate terminals:
 
-Authentication integration tests require a disposable PostgreSQL database whose name ends in `_test`: `TEST_DATABASE_URL=postgresql://127.0.0.1:5432/aegis_test npm run test -w backend`. They migrate and truncate its account tables. Run `npm run typecheck:test -w backend` for test TypeScript checks. Never point `TEST_DATABASE_URL` at a real account database.
+```bash
+# 1. FastAPI AI Engine (http://127.0.0.1:8000)
+cd ai-engine && .venv/bin/python -m uvicorn app.main:app --reload --port 8000
 
-With that disposable database running, `TEST_DATABASE_URL=postgresql://127.0.0.1:5432/aegis_test npm run test:auth:e2e -w frontend` runs browser registration → immediate login → logout in Chromium using a disposable account.
+# 2. Trust Gateway Backend (http://127.0.0.1:3001)
+npm run dev:backend
 
-Run `npm run test -w frontend` for isolated crypto tests. For real-browser checks, install Playwright browsers with `npx playwright install chromium webkit` from `frontend/`, then run `npm run test:browser -w frontend`. Firefox is configured separately with `npm run test:browser:firefox -w frontend`; its Playwright browser did not launch on the current macOS test machine. Browser checks use only disposable test material and do not connect to the vault API.
+# 3. Frontend UI (http://127.0.0.1:5173)
+npm run dev:frontend
+```
+
+### Optional Configuration
+
+- **Persistent PQC Vault + Auth:** Start PostgreSQL 16+, copy `backend/.env.example` to `backend/.env`, set `DATABASE_URL`, and restart `npm run dev:backend` (migrations run automatically on startup).
+- **Optional LLM Enrichment:** Set `GEMINI_API_KEY` or `OPENAI_API_KEY` (and optional `LLM_MODEL`) before starting `ai-engine`. If unset, the engine runs 100% locally with deterministic detectors and Pillow/NumPy ELA forensics.
+- **RDAP Lookup:** Enabled by default (`ENABLE_RDAP_LOOKUP=true` in backend); set to `false` for fully offline demos.
+
+## Verification
+
+```bash
+npm run build
+npm run lint
+npm run test -w frontend
+npx tsx --test backend/tests/trust.test.ts backend/tests/errors.test.ts
+cd ai-engine && .venv/bin/python -m unittest discover -s tests -v
+```
+
+For full PostgreSQL auth/vault integration tests (disposable `*_test` DB only):
+
+```bash
+TEST_DATABASE_URL=postgresql://127.0.0.1:5432/aegis_test npm run test -w backend
+TEST_DATABASE_URL=postgresql://127.0.0.1:5432/aegis_test npm run test:auth:e2e -w frontend
+```
 
 See [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md), [cryptography](docs/CRYPTOGRAPHY.md), [API contracts](docs/API_SPECIFICATION.md), [development plan](docs/DEVELOPMENT_PLAN.md), and [contributions](docs/CONTRIBUTIONS.md).
