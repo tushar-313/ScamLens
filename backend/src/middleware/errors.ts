@@ -43,6 +43,21 @@ export const errorHandler: ErrorRequestHandler = (
     sendError(response, 400, "INVALID_REQUEST", "Invalid request body");
     return;
   }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "type" in error &&
+    (error.type === "charset.unsupported" ||
+      error.type === "encoding.unsupported")
+  ) {
+    sendError(
+      response,
+      415,
+      "UNSUPPORTED_ENCODING",
+      "Unsupported request encoding",
+    );
+    return;
+  }
   // Never serialize exceptions: providers and parsers may include credentials.
   sendError(response, 500, "INTERNAL_ERROR", "An internal error occurred");
 };
