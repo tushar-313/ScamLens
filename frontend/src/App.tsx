@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import ArchitectureView from "./features/architecture/ArchitectureView";
+import CommunityLookupPanel from "./features/trust/CommunityLookupPanel";
 import TrustAssistant from "./features/trust/TrustAssistant";
 import VaultPanel from "./features/vault/VaultPanel";
-import { trustApi, type TrustStatus } from "./services/trust";
+import { trustApi, type TrustAnalysisResult, type TrustStatus } from "./services/trust";
 
-type Tab = "trust" | "vault" | "architecture";
+type Tab = "trust" | "community" | "vault" | "architecture";
 
 export interface VaultDraft {
   title: string;
@@ -15,6 +16,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("trust");
   const [status, setStatus] = useState<TrustStatus | null>(null);
   const [vaultDraft, setVaultDraft] = useState<VaultDraft | null>(null);
+  const [proofSource, setProofSource] = useState<TrustAnalysisResult | null>(null);
 
   useEffect(() => {
     void trustApi
@@ -25,6 +27,12 @@ export default function App() {
 
   function handleSealToVault(draft: VaultDraft) {
     setVaultDraft(draft);
+    setTab("vault");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleExportProof(result: TrustAnalysisResult) {
+    setProofSource(result);
     setTab("vault");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -44,7 +52,7 @@ export default function App() {
                 AEGIS TRUST
               </p>
               <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">
-                Digital Trust &amp; Risk Assistant
+                Anti-Scam Co-Pilot &amp; PQC Vault
               </p>
             </div>
           </button>
@@ -52,6 +60,7 @@ export default function App() {
           <nav className="flex flex-wrap items-center gap-1.5 rounded-lg border border-aegis-border bg-aegis-panel p-1">
             {[
               { id: "trust" as const, label: "Trust Assistant" },
+              { id: "community" as const, label: "Community Ledger" },
               { id: "vault" as const, label: "PQC Vault · Edge" },
               { id: "architecture" as const, label: "Architecture" },
             ].map((item) => (
@@ -78,11 +87,17 @@ export default function App() {
 
       <main className="mx-auto max-w-6xl px-5 py-8">
         {tab === "trust" && (
-          <TrustAssistant status={status} onSealToVault={handleSealToVault} />
+          <TrustAssistant
+            status={status}
+            onSealToVault={handleSealToVault}
+            onExportProof={handleExportProof}
+          />
         )}
+        {tab === "community" && <CommunityLookupPanel />}
         {tab === "vault" && (
           <VaultPanel
             draft={vaultDraft}
+            proofSource={proofSource}
             onClearDraft={() => setVaultDraft(null)}
             status={status}
           />
@@ -92,7 +107,7 @@ export default function App() {
 
       <footer className="mt-12 border-t border-aegis-border py-6 text-center font-mono text-[11px] text-zinc-500">
         AEGIS TRUST · NSUT Delhi · Team Apex! (Aditya Singh &amp; Tushar Agarwal) ·
-        ML-KEM-768 + ML-DSA-65 + AES-256-GCM
+        Top-5 Scam Co-Pilot + ML-KEM-768 / ML-DSA-65
       </footer>
     </div>
   );

@@ -1,17 +1,28 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import {
   formatVaultReport,
   trustApi,
   TrustApiError,
   type DemoSample,
+  type ScamArchetypeKey,
   type Severity,
   type TextHighlight,
   type TrustAnalysisResult,
   type TrustStatus,
 } from "../../services/trust";
+import QrScanner from "./QrScanner";
+import UrlAnatomyXRay from "./UrlAnatomyXRay";
 
 interface Props {
   onSealToVault: (draft: { title: string; body: string }) => void;
+  onExportProof: (result: TrustAnalysisResult) => void;
   status: TrustStatus | null;
 }
 
@@ -107,10 +118,15 @@ function renderHighlightedText(text: string, highlights: TextHighlight[]) {
   return parts.map((p) => <span key={p.key}>{p.node}</span>);
 }
 
-export default function TrustAssistant({ onSealToVault, status }: Props) {
+export default function TrustAssistant({
+  onSealToVault,
+  onExportProof,
+  status,
+}: Props) {
   const [samples, setSamples] = useState<DemoSample[]>([]);
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
+  const [showQr, setShowQr] = useState(false);
   const [mediaFile, setMediaFile] = useState<{
     name: string;
     mime: string;
@@ -120,6 +136,7 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
   const [result, setResult] = useState<TrustAnalysisResult | null>(null);
   const [scannedText, setScannedText] = useState("");
   const [error, setError] = useState("");
+  const [reportNotice, setReportNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [showEla, setShowEla] = useState(false);
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
@@ -144,11 +161,17 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
     };
   }, [result]);
 
+  const matchedCommunity = useMemo(
+    () => (result?.community_matches ?? []).filter((m) => m.matched && m.record),
+    [result],
+  );
+
   function loadSample(sample: DemoSample) {
     setText(sample.text);
     setUrl(sample.url);
     setMediaFile(null);
     setError("");
+    setReportNotice("");
     setResult(null);
     setCheckedSteps({});
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -176,17 +199,21 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
     reader.readAsDataURL(file);
   }
 
-  async function runAnalysis(event: FormEvent) {
-    event.preventDefault();
-    if (!hasInput) return;
+  async function executeScan(payload: {
+    text: string;
+    url?: string;
+    source_channel?: "web" | "sms" | "qr" | "extension" | "email";
+  }) {
     setBusy(true);
     setError("");
+    setReportNotice("");
     setShowEla(false);
     setCheckedSteps({});
     try {
       const response = await trustApi.analyze({
-        text,
-        url: url.trim() || undefined,
+        text: payload.text,
+        url: payload.url?.trim() || undefined,
+        source_channel: payload.source_channel,
         media: mediaFile
           ? {
               base64_data: mediaFile.dataUrl,
@@ -196,7 +223,7 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
           : undefined,
       });
       setResult(response);
-      setScannedText(text);
+      setScannedText(payload.text);
     } catch (err) {
       if (err instanceof TrustApiError) {
         setError(err.message);
@@ -208,6 +235,43 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
     }
   }
 
+  async function runAnalysis(event: FormEvent) {
+    event.preventDefault();
+    if (!hasInput) return;
+    await executeScan({ text, url, source_channel: "web" });
+  }
+
+  function handleQrDecoded(decoded: string) {
+    setUrl(decoded);
+    setShowQr(false);
+    void executeScan({
+      text: text || `QR payload decoded: ${decoded}`,
+      url: decoded,
+      source_channel: "qr",
+    });
+  }
+
+  async function flagToCommunity() {
+    if (!result) return;
+    const indicator =
+      result.upi_signals?.[0]?.payee_address ?? result.url_signals[0]?.original;
+    if (!indicator) return;
+    const category: ScamArchetypeKey =
+      result.primary_archetype ?? "phishing_impersonation";
+    try {
+      const rec = await trustApi.reportCommunity({
+        indicator,
+        category,
+        note: `Flagged from Trust Assistant (${result.risk_score}/100).`,
+      });
+      setReportNotice(
+        `Reported ${rec.defangedIndicator} to Community Ledger (${rec.reportCount} report(s)).`,
+      );
+    } catch {
+      setReportNotice("Could not submit report to Community Ledger.");
+    }
+  }
+
   function resetAll() {
     setText("");
     setUrl("");
@@ -215,6 +279,7 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
     setResult(null);
     setScannedText("");
     setError("");
+    setReportNotice("");
     setCheckedSteps({});
     setShowEla(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -222,23 +287,22 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
 
   return (
     <div className="space-y-8">
-      {/* Hero strip matching pitch deck */}
+      {/* Hero strip */}
       <section className="relative overflow-hidden rounded-xl border border-aegis-border bg-aegis-panel p-6 md:p-8">
         <div className="gold-bar absolute left-0 top-0 h-full w-1.5" />
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
             <p className="font-mono text-xs uppercase tracking-[0.22em] text-aegis-gold">
-              Layer 1 · Signal &amp; Evidence &nbsp;·&nbsp; Layer 2 · Trust Briefing
+              Anti-Scam Co-Pilot · Top 5 Global Scams · Quishing &amp; PQC
             </p>
             <h1 className="mt-3 text-3xl font-bold tracking-tight text-white md:text-4xl">
-              Inspect scams, links &amp; altered media —{" "}
-              <span className="text-aegis-gold">never a blind guess.</span>
+              Stop scams before the click —{" "}
+              <span className="text-aegis-gold">with evidence, not guesswork.</span>
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-aegis-muted md:text-base">
-              Instead of a blunt Safe/Unsafe alert, AEGIS shows highlighted evidence,
-              calibrated uncertainty bounds separating observed red flags from unverified
-              claims, and practical next steps — plus a Post-Quantum Vault to seal
-              tamper-evident reports.
+              Detects Phishing, Investment/Crypto Fraud, Fake E-Commerce, Job/Task
+              Scams, and ATO/BEC across messages, URLs, UPI QR codes, and screenshots —
+              paired with a SHA3-256 Community Ledger and Post-Quantum Proof Vault.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 font-mono text-[11px]">
@@ -252,27 +316,27 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
               AI Engine: {status?.aiEngine.reachable ? "ONLINE" : "CHECK PORT 8000"}
             </span>
             <span className="rounded-full border border-aegis-border bg-black/60 px-3 py-1 text-zinc-300">
-              ELA Forensics: {status?.aiEngine.forensicsEnabled ? "READY" : "OFF"}
+              ELA: {status?.aiEngine.forensicsEnabled ? "READY" : "OFF"}
             </span>
             <span className="rounded-full border border-aegis-border bg-black/60 px-3 py-1 text-zinc-300">
-              LLM: {status?.aiEngine.llmEnabled ? status.aiEngine.llmProvider?.toUpperCase() : "LOCAL MODE"}
+              QR + Extension Ready
             </span>
           </div>
         </div>
       </section>
 
-      {/* Interactive Demo Samples */}
+      {/* Top 5 + Quishing Quick Demo Samples */}
       {samples.length > 0 && (
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-              Quick Demo Samples
+              Top 5 Scam + Quishing Demo Samples
             </h2>
             <span className="text-xs text-aegis-muted">
               Click any sample to preload the analyzer
             </span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {samples.map((sample) => (
               <button
                 key={sample.id}
@@ -283,7 +347,7 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
                 <p className="font-mono text-[10px] uppercase tracking-widest text-aegis-gold">
                   {sample.kind}
                 </p>
-                <p className="mt-1.5 text-sm font-semibold text-white group-hover:text-aegis-gold-soft">
+                <p className="mt-1 text-sm font-semibold text-white group-hover:text-aegis-gold-soft">
                   {sample.title}
                 </p>
                 <p className="mt-1 text-xs text-aegis-muted">{sample.description}</p>
@@ -296,39 +360,49 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
       {/* Multi-format Input Form */}
       <form
         onSubmit={(event) => void runAnalysis(event)}
-        className="rounded-xl border border-aegis-border bg-aegis-panel p-6"
+        className="space-y-4 rounded-xl border border-aegis-border bg-aegis-panel p-6"
       >
         <div className="grid gap-5 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
             <label className="block">
               <span className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-zinc-300">
-                Message, Email, or Claim Text
+                SMS, Email, WhatsApp, Job Offer, or Store Listing
               </span>
               <textarea
-                rows={6}
+                rows={5}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
-                placeholder="Paste a suspicious SMS, email, WhatsApp forward, or factual claim to inspect..."
+                placeholder="Paste any suspicious message, investment pitch, job offer, or invoice email..."
                 className="w-full rounded-lg border border-aegis-border bg-black/70 px-3.5 py-3 text-sm text-white placeholder:text-zinc-600 focus:border-aegis-gold focus:outline-none"
               />
             </label>
-            <label className="block">
-              <span className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-zinc-300">
-                Suspicious URL / Link (Optional)
-              </span>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-xs uppercase tracking-wider text-zinc-300">
+                  URL / UPI Payment Intent (Optional)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowQr((prev) => !prev)}
+                  className="rounded border border-aegis-gold/40 bg-aegis-gold/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-aegis-gold hover:bg-aegis-gold/20"
+                >
+                  {showQr ? "Hide QR Scanner" : "Scan QR Code (Quishing)"}
+                </button>
+              </div>
               <input
                 type="text"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
-                placeholder="https://example-login-verify.support/account"
+                placeholder="https://example-login.support/verify  or  upi://pay?pa=..."
                 className="w-full rounded-lg border border-aegis-border bg-black/70 px-3.5 py-2.5 font-mono text-sm text-white placeholder:text-zinc-600 focus:border-aegis-gold focus:outline-none"
               />
-            </label>
+            </div>
+            {showQr && <QrScanner onDecoded={handleQrDecoded} />}
           </div>
 
           <div className="flex flex-col">
             <span className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-zinc-300">
-              Screenshot / Media Upload (Optional)
+              Screenshot / Media Forensics (Optional)
             </span>
             <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-aegis-gold/35 bg-black/60 p-4 text-center transition hover:border-aegis-gold">
               <input
@@ -364,7 +438,7 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
                     PNG, JPEG, WebP, GIF · Max 5 MB
                   </p>
                   <p className="mt-2 font-mono text-[10px] text-zinc-500">
-                    Runs magic-byte check, EXIF/AI markers &amp; ELA
+                    Magic-byte check · EXIF/AI tags · ELA map
                   </p>
                 </>
               )}
@@ -375,16 +449,16 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
         {error && (
           <p
             role="alert"
-            className="mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-300"
+            className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-300"
           >
             {error}
           </p>
         )}
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <p className="text-xs text-aegis-muted">
-            Untrusted URLs are never blindly fetched from the server. Media is inspected
-            in memory and not stored.
+            Safe local analysis: untrusted links are never auto-opened, and QR decoding
+            stays in your browser.
           </p>
           <div className="flex gap-3">
             <button
@@ -405,17 +479,38 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
         </div>
       </form>
 
-      {/* Trust Briefing Results */}
+      {/* Results */}
       {result && meta && (
         <div className="space-y-6">
-          {result.gateway.engineStatus === "degraded" && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-              <strong>Degraded mode:</strong> FastAPI AI engine was unreachable. Showing
-              Node gateway URL &amp; metadata signals only.
-            </div>
+          {/* Community Match Alert */}
+          {matchedCommunity.length > 0 && (
+            <section className="rounded-xl border border-red-500/45 bg-red-500/10 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-mono text-xs font-bold uppercase tracking-[0.18em] text-red-300">
+                    ⚠ Community Threat Ledger Match
+                  </p>
+                  {matchedCommunity.map((m) => (
+                    <p key={m.sha3Hash} className="mt-1 text-xs text-zinc-100">
+                      <span className="font-mono text-aegis-gold-soft">
+                        {m.record?.defangedIndicator}
+                      </span>{" "}
+                      — <strong>{m.record?.reportCount} reports</strong> (
+                      {m.status.replaceAll("_", " ")}). {m.record?.note}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </section>
           )}
 
-          {/* Risk Meter + Uncertainty Band */}
+          {reportNotice && (
+            <p className="rounded-lg border border-aegis-gold/40 bg-aegis-gold/10 px-4 py-2.5 text-xs text-aegis-gold-soft">
+              {reportNotice}
+            </p>
+          )}
+
+          {/* Risk Meter + Top 5 Archetypes */}
           <section className="rounded-xl border border-aegis-gold/30 bg-aegis-panel p-6">
             <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
               <div className="max-w-2xl space-y-2">
@@ -429,9 +524,6 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
                     UNCERTAINTY: {result.uncertainty.level.toUpperCase()} (±
                     {result.uncertainty.margin})
                   </span>
-                  <span className="font-mono text-xs text-aegis-muted">
-                    {result.llm.used ? `LLM: ${result.llm.provider}` : "Local Deterministic Engine"}
-                  </span>
                 </div>
                 <h2 className="text-2xl font-bold text-white">
                   {result.primary_threat}
@@ -442,7 +534,7 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
                 </p>
               </div>
 
-              <div className="flex flex-col items-start gap-3 lg:items-end">
+              <div className="flex flex-col items-start gap-2.5 lg:items-end">
                 <div className="flex items-baseline gap-2">
                   <span className={`font-mono text-5xl font-bold ${meta.textClass}`}>
                     {result.risk_score}
@@ -453,13 +545,32 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
                   Calibrated range: {result.uncertainty.confidence_low}–
                   {result.uncertainty.confidence_high}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => onSealToVault(formatVaultReport(result))}
-                  className="gold-button rounded-lg px-4 py-2 text-xs font-bold uppercase tracking-wider transition"
-                >
-                  Seal Report in PQC Vault →
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onExportProof(result)}
+                    className="rounded-lg border border-aegis-gold/50 bg-aegis-gold/10 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-aegis-gold-soft hover:bg-aegis-gold/20"
+                  >
+                    Sign .aegis Proof
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSealToVault(formatVaultReport(result))}
+                    className="gold-button rounded-lg px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider"
+                  >
+                    Seal in PQC Vault →
+                  </button>
+                </div>
+                {(result.url_signals.length > 0 ||
+                  (result.upi_signals && result.upi_signals.length > 0)) && (
+                  <button
+                    type="button"
+                    onClick={() => void flagToCommunity()}
+                    className="text-[11px] text-aegis-muted underline hover:text-aegis-gold"
+                  >
+                    Report indicator to Community Ledger
+                  </button>
+                )}
               </div>
             </div>
 
@@ -467,20 +578,17 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
             <div className="mt-6">
               <div className="mb-1.5 flex justify-between font-mono text-[10px] uppercase tracking-wider text-aegis-muted">
                 <span>0 · Low Signal</span>
-                <span>50 · Ambiguous / Guarded</span>
+                <span>50 · Guarded / Ambiguous</span>
                 <span>100 · Critical Risk</span>
               </div>
               <div className="relative h-4 overflow-hidden rounded-full border border-aegis-border bg-black">
-                {/* Uncertainty interval band */}
                 <div
                   className="absolute top-0 h-full bg-aegis-gold/25"
                   style={{
                     left: `${result.uncertainty.confidence_low}%`,
                     width: `${Math.max(2, result.uncertainty.confidence_high - result.uncertainty.confidence_low)}%`,
                   }}
-                  title={`Calibrated uncertainty interval: ${result.uncertainty.confidence_low}–${result.uncertainty.confidence_high}`}
                 />
-                {/* Point score marker */}
                 <div
                   className={`absolute top-0 h-full w-1.5 ${meta.barClass}`}
                   style={{ left: `calc(${result.risk_score}% - 3px)` }}
@@ -488,32 +596,66 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
               </div>
             </div>
 
-            {/* Signal breakdown mini bars */}
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                ["Text / Scam", result.signal_breakdown.text_scam_score],
-                ["URL / Domain", result.signal_breakdown.url_risk_score],
-                ["Media / ELA", result.signal_breakdown.media_manipulation_score],
-                ["Claim / Misinfo", result.signal_breakdown.misinformation_risk_score],
-              ].map(([label, score]) => (
-                <div
-                  key={label as string}
-                  className="rounded-lg border border-aegis-border bg-black/50 p-3"
-                >
-                  <div className="flex justify-between font-mono text-xs">
-                    <span className="text-zinc-300">{label}</span>
-                    <span className="text-aegis-gold">{score}/100</span>
-                  </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-900">
+            {/* Top-5 Scam Archetype Breakdown */}
+            {result.scam_archetypes && result.scam_archetypes.length > 0 && (
+              <div className="mt-6">
+                <p className="mb-2.5 font-mono text-[10px] uppercase tracking-[0.2em] text-aegis-gold">
+                  Top-5 Global Scam Archetype Match
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                  {result.scam_archetypes.map((arch) => (
                     <div
-                      className="h-full rounded-full bg-aegis-gold"
-                      style={{ width: `${score as number}%` }}
-                    />
-                  </div>
+                      key={arch.key}
+                      className={`rounded-lg border p-3 ${
+                        arch.key === result.primary_archetype && arch.score >= 18
+                          ? "border-aegis-gold/60 bg-aegis-gold/10"
+                          : "border-aegis-border bg-black/50"
+                      }`}
+                    >
+                      <p className="truncate text-[11px] font-semibold text-white">
+                        {arch.label}
+                      </p>
+                      <p className="mt-1 font-mono text-lg font-bold text-aegis-gold">
+                        {arch.score}
+                      </p>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-zinc-900">
+                        <div
+                          className="h-full rounded-full bg-aegis-gold"
+                          style={{ width: `${arch.score}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
           </section>
+
+          {/* UPI Quishing Alert Card */}
+          {result.upi_signals && result.upi_signals.length > 0 && (
+            <section className="rounded-xl border border-red-500/40 bg-red-500/10 p-5">
+              <p className="font-mono text-xs font-bold uppercase tracking-[0.18em] text-red-300">
+                UPI / Quishing Payment Intent Detected
+              </p>
+              <p className="mt-1 text-xs text-zinc-200">
+                Golden rule: you <strong>never</strong> scan a QR code or enter your UPI
+                PIN to receive cashback, refunds, or lottery prizes.
+              </p>
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                {result.upi_signals.map((u) => (
+                  <div
+                    key={u.raw}
+                    className="rounded-lg border border-red-500/30 bg-black/70 p-3 font-mono text-xs text-zinc-200"
+                  >
+                    <p>Payee: {u.payee_name ?? "—"}</p>
+                    <p>UPI ID: {u.payee_address ?? "—"}</p>
+                    <p>Amount: {u.amount ? `₹${u.amount}` : "Open amount"}</p>
+                    {u.note && <p>Note: {u.note}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Inline highlighted text */}
           {scannedText.trim() && result.highlights.length > 0 && (
@@ -538,7 +680,7 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
               <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
                 What the Signals Show ({groupedEvidence.observed.length} observed)
               </h3>
-              <ul className="mt-3 space-y-2 text-xs text-zinc-300">
+              <ul className="mt-3 space-y-1.5 text-xs text-zinc-300">
                 {result.uncertainty.what_we_know.map((item) => (
                   <li key={item} className="flex gap-2">
                     <span className="text-aegis-gold">•</span>
@@ -586,7 +728,7 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
               <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-sky-300">
                 What Remains Uncertain ({groupedEvidence.unverified.length} unverified)
               </h3>
-              <ul className="mt-3 space-y-2 text-xs text-zinc-300">
+              <ul className="mt-3 space-y-1.5 text-xs text-zinc-300">
                 {result.uncertainty.what_is_uncertain.map((item) => (
                   <li key={item} className="flex gap-2">
                     <span className="text-sky-400">?</span>
@@ -603,9 +745,6 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
                     <h4 className="text-sm font-semibold text-sky-100">{item.title}</h4>
                     <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
                       {item.detail}
-                    </p>
-                    <p className="mt-2 font-mono text-[10px] text-zinc-500">
-                      Source: {item.source}
                     </p>
                   </article>
                 ))}
@@ -634,45 +773,17 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
             </section>
           </div>
 
-          {/* URL & Media Forensic Cards */}
+          {/* URL Anatomy X-Ray + Media Forensics */}
           {(result.url_signals.length > 0 || result.media_signal) && (
             <div className="grid gap-6 lg:grid-cols-2">
               {result.url_signals.length > 0 && (
                 <section className="rounded-xl border border-aegis-border bg-aegis-panel p-6">
-                  <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
-                    URL &amp; Domain Forensics (Defanged)
+                  <h3 className="mb-4 font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
+                    URL Anatomy X-Ray
                   </h3>
-                  <div className="mt-4 space-y-3">
+                  <div className="space-y-3">
                     {result.url_signals.map((u) => (
-                      <div
-                        key={u.original}
-                        className="rounded-lg border border-aegis-border bg-black/60 p-4 font-mono text-xs"
-                      >
-                        <p className="break-all text-aegis-gold-soft">{u.defanged}</p>
-                        <div className="mt-2 grid grid-cols-2 gap-y-1 text-[11px] text-aegis-muted">
-                          <span>Host: {u.host || "—"}</span>
-                          <span>Scheme: {u.scheme || "—"}</span>
-                          <span>TLD: {u.tld ? `.${u.tld}` : "—"}</span>
-                          <span>
-                            RDAP Age:{" "}
-                            {u.domain_age_days !== null
-                              ? `${u.domain_age_days} days`
-                              : u.rdap_status}
-                          </span>
-                        </div>
-                        {u.flags.length > 0 && (
-                          <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {u.flags.map((flag) => (
-                              <span
-                                key={flag}
-                                className="rounded border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-200"
-                              >
-                                {flag.replaceAll("_", " ")}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                      <UrlAnatomyXRay key={u.original} signal={u} />
                     ))}
                   </div>
                 </section>
@@ -729,15 +840,10 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
                         alt={showEla ? "Error Level Analysis heatmap" : "Uploaded image"}
                         className="mx-auto max-h-56 object-contain"
                       />
-                      <p className="mt-2 text-center font-mono text-[10px] text-aegis-muted">
-                        {showEla
-                          ? "ELA residual map — brighter areas differ more under JPEG re-compression."
-                          : "Original uploaded media"}
-                      </p>
                     </div>
                   )}
                   {result.media_forensics.ela_assessment && (
-                    <p className="mt-3 text-xs leading-relaxed text-aegis-muted">
+                    <p className="mt-3 text-xs text-aegis-muted">
                       {result.media_forensics.ela_assessment}
                     </p>
                   )}
@@ -746,7 +852,7 @@ export default function TrustAssistant({ onSealToVault, status }: Props) {
             </div>
           )}
 
-          {/* Actionable Next-Steps Playbook */}
+          {/* Actionable Playbook */}
           <section className="rounded-xl border border-aegis-border bg-aegis-panel p-6">
             <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-aegis-gold">
               Actionable Next-Steps Playbook

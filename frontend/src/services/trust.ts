@@ -2,6 +2,12 @@ export type Severity = "info" | "low" | "medium" | "high" | "critical";
 export type EvidenceStatus = "observed" | "unverified" | "benign";
 export type RiskBand = "low" | "guarded" | "elevated" | "critical";
 export type UncertaintyLevel = "low" | "moderate" | "high";
+export type ScamArchetypeKey =
+  | "phishing_impersonation"
+  | "investment_crypto"
+  | "fake_ecommerce"
+  | "job_task_scam"
+  | "ato_bec";
 
 export interface DemoSample {
   id: string;
@@ -32,6 +38,51 @@ export interface UrlSignal {
   domain_created_at: string | null;
   rdap_status: string;
   flags: string[];
+}
+
+export interface UpiPaymentSignal {
+  raw: string;
+  payee_address: string | null;
+  payee_name: string | null;
+  amount: string | null;
+  note: string | null;
+  flags: string[];
+}
+
+export interface ScamArchetypeScore {
+  key: ScamArchetypeKey;
+  label: string;
+  score: number;
+  matched_signals: string[];
+}
+
+export interface CommunityRecord {
+  sha3Hash: string;
+  defangedIndicator: string;
+  indicatorType: "domain" | "upi" | "other";
+  category: ScamArchetypeKey;
+  reportCount: number;
+  verifiedCount: number;
+  status: "community_reported" | "community_verified";
+  note: string;
+  seeded: boolean;
+  lastReportedAt: string;
+}
+
+export interface CommunityLookupResult {
+  matched: boolean;
+  queryNormalized: string;
+  sha3Hash: string;
+  indicatorType: "domain" | "upi" | "other";
+  status: "community_verified" | "community_reported" | "unseen";
+  record: CommunityRecord | null;
+}
+
+export interface CommunitySummary {
+  totalIndicators: number;
+  totalReports: number;
+  byCategory: Record<ScamArchetypeKey, number>;
+  recent: CommunityRecord[];
 }
 
 export interface MediaSignal {
@@ -113,6 +164,10 @@ export interface TrustAnalysisResult {
   risk_score: number;
   risk_band: RiskBand;
   primary_threat: string;
+  primary_archetype?: ScamArchetypeKey | null;
+  scam_archetypes?: ScamArchetypeScore[];
+  upi_signals?: UpiPaymentSignal[];
+  community_matches?: CommunityLookupResult[];
   summary: string;
   plain_language_explanation: string;
   signal_breakdown: {
@@ -160,6 +215,14 @@ export interface TrustStatus {
   };
 }
 
+export const ARCHETYPE_DISPLAY_LABELS: Record<ScamArchetypeKey, string> = {
+  phishing_impersonation: "Phishing & Impersonation",
+  investment_crypto: "Investment & Crypto Fraud",
+  fake_ecommerce: "Fake E-Commerce",
+  job_task_scam: "Job & Task Scams",
+  ato_bec: "ATO & BEC",
+};
+
 const baseUrl =
   import.meta.env.VITE_API_BASE_URL ??
   (import.meta.env.DEV ? "http://127.0.0.1:3001" : undefined);
@@ -182,20 +245,57 @@ export class TrustApiError extends Error {
 export const trustApi = {
   async status(): Promise<TrustStatus> {
     const res = await fetch(apiUrl("/trust/status"));
-    if (!res.ok) throw new TrustApiError(res.status, "STATUS_FAILED", "Status unavailable");
+    if (!res.ok)
+      throw new TrustApiError(res.status, "STATUS_FAILED", "Status unavailable");
     return (await res.json()) as TrustStatus;
   },
 
   async samples(): Promise<DemoSample[]> {
     const res = await fetch(apiUrl("/trust/samples"));
-    if (!res.ok) throw new TrustApiError(res.status, "SAMPLES_FAILED", "Samples unavailable");
+    if (!res.ok)
+      throw new TrustApiError(res.status, "SAMPLES_FAILED", "Samples unavailable");
     const body = (await res.json()) as { samples: DemoSample[] };
     return body.samples;
+  },
+
+  async community(): Promise<CommunitySummary> {
+    const res = await fetch(apiUrl("/trust/community"));
+    if (!res.ok)
+      throw new TrustApiError(res.status, "COMMUNITY_FAILED", "Community lookup unavailable");
+    return (await res.json()) as CommunitySummary;
+  },
+
+  async lookupCommunity(indicator: string): Promise<CommunityLookupResult> {
+    const res = await fetch(apiUrl("/trust/community/lookup"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ indicator }),
+    });
+    if (!res.ok)
+      throw new TrustApiError(res.status, "LOOKUP_FAILED", "Lookup failed");
+    return (await res.json()) as CommunityLookupResult;
+  },
+
+  async reportCommunity(input: {
+    indicator: string;
+    category: ScamArchetypeKey;
+    note?: string;
+  }): Promise<CommunityRecord> {
+    const res = await fetch(apiUrl("/trust/community/report"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    if (!res.ok)
+      throw new TrustApiError(res.status, "REPORT_FAILED", "Could not submit report");
+    const body = (await res.json()) as { record: CommunityRecord };
+    return body.record;
   },
 
   async analyze(input: {
     text: string;
     url?: string;
+    source_channel?: "web" | "sms" | "qr" | "extension" | "email";
     media?: {
       base64_data: string;
       mime_type?: string;
@@ -249,6 +349,15 @@ export function formatVaultReport(result: TrustAnalysisResult): {
       ),
     );
   }
+  if (result.upi_signals && result.upi_signals.length > 0) {
+    lines.push(
+      "",
+      "UPI Payment Intents:",
+      ...result.upi_signals.map(
+        (u) => `- ${u.payee_address ?? "unknown"} amount=${u.amount ?? "unset"} flags=${u.flags.join(", ")}`,
+      ),
+    );
+  }
   if (result.media_signal?.sha3_256) {
     lines.push(
       "",
@@ -261,7 +370,6 @@ export function formatVaultReport(result: TrustAnalysisResult): {
     "Next Steps:",
     ...result.next_steps.map((s) => `- [${s.priority.toUpperCase()}] ${s.title}`),
   );
-  // Vault record plaintext cap is 16 KiB; trim cleanly if needed.
   return {
     title: result.recommended_vault_label.slice(0, 80),
     body: lines.join("\n").slice(0, 12_000),

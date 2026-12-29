@@ -19,6 +19,7 @@ import AuthPanel from "../auth/AuthPanel";
 
 interface Props {
   draft: { title: string; body: string } | null;
+  proofSource?: unknown;
   onClearDraft: () => void;
   status: TrustStatus | null;
 }
