@@ -24,25 +24,39 @@ export interface ValidatedRecordEnvelope {
 }
 
 function isBytes(value: unknown, min: number, max = min): value is Uint8Array {
-  return value instanceof Uint8Array && value.length >= min && value.length <= max;
+  return (
+    value instanceof Uint8Array && value.length >= min && value.length <= max
+  );
 }
 
 function decodeEnvelope(bytes: Buffer): ValidatedRecordEnvelope {
   if (bytes.length > MAX_ENVELOPE_BYTES) throw new InvalidRecordEnvelopeError();
-  const decoded: unknown = decodeCBOR(bytes, { ctap2Canonical: true });
-  if (!Array.isArray(decoded) || decoded.length !== 2) throw new InvalidRecordEnvelopeError();
+  // tiny-cbor requires a Uint8Array, and does not accept Node Buffer objects.
+  const decoded: unknown = decodeCBOR(new Uint8Array(bytes), {
+    ctap2Canonical: true,
+  });
+  if (!Array.isArray(decoded) || decoded.length !== 2)
+    throw new InvalidRecordEnvelopeError();
   const [core, signature] = decoded;
   if (!Array.isArray(core) || core.length !== 5 || !isBytes(signature, 3309))
     throw new InvalidRecordEnvelopeError();
   const [header, kemCiphertext, kdfSalt, nonce, ciphertextAndTag] = core;
   if (
-    !Array.isArray(header) || header.length !== 6 || header[0] !== 1 ||
-    !isBytes(header[1], 16) || !isBytes(header[2], 16) ||
-    !Number.isSafeInteger(header[3]) || header[3] < 1 ||
-    !isBytes(header[4], 16) || !isBytes(header[5], 32) ||
-    !isBytes(kemCiphertext, 1088) || !isBytes(kdfSalt, 32) ||
-    !isBytes(nonce, 12) || !isBytes(ciphertextAndTag, 16, MAX_RECORD_CIPHERTEXT_BYTES)
-  ) throw new InvalidRecordEnvelopeError();
+    !Array.isArray(header) ||
+    header.length !== 6 ||
+    header[0] !== 1 ||
+    !isBytes(header[1], 16) ||
+    !isBytes(header[2], 16) ||
+    !Number.isSafeInteger(header[3]) ||
+    header[3] < 1 ||
+    !isBytes(header[4], 16) ||
+    !isBytes(header[5], 32) ||
+    !isBytes(kemCiphertext, 1088) ||
+    !isBytes(kdfSalt, 32) ||
+    !isBytes(nonce, 12) ||
+    !isBytes(ciphertextAndTag, 16, MAX_RECORD_CIPHERTEXT_BYTES)
+  )
+    throw new InvalidRecordEnvelopeError();
   // Re-encoding detects nonminimal integers/lengths, trailing bytes and broader
   // CBOR accepted by the decoder. The schema above permits only the v1 subset.
   if (!Buffer.from(encodeCBOR(decoded)).equals(bytes))
@@ -60,10 +74,23 @@ function decodeEnvelope(bytes: Buffer): ValidatedRecordEnvelope {
 }
 
 export function parseRecordEnvelope(encoded: unknown): ValidatedRecordEnvelope {
-  if (typeof encoded !== "string" || encoded.length > Math.ceil(MAX_ENVELOPE_BYTES * 4 / 3))
+  if (
+    typeof encoded !== "string" ||
+    encoded.length > Math.ceil((MAX_ENVELOPE_BYTES * 4) / 3)
+  )
     throw new InvalidRecordEnvelopeError();
   const bytes = decodeBase64Url(encoded, 1, MAX_ENVELOPE_BYTES);
   if (!bytes) throw new InvalidRecordEnvelopeError();
+  try {
+    return decodeEnvelope(bytes);
+  } catch {
+    throw new InvalidRecordEnvelopeError();
+  }
+}
+
+export function parseStoredRecordEnvelope(
+  bytes: Buffer,
+): ValidatedRecordEnvelope {
   try {
     return decodeEnvelope(bytes);
   } catch {
@@ -77,9 +104,12 @@ export function envelopeMatchesAccount(
   keySetId: string,
   fingerprint: Uint8Array,
 ): boolean {
-  return envelope.userId === userId && envelope.keySetId === keySetId &&
+  return (
+    envelope.userId === userId &&
+    envelope.keySetId === keySetId &&
     fingerprint.length === 32 &&
-    timingSafeEqual(envelope.fingerprint, Buffer.from(fingerprint));
+    timingSafeEqual(envelope.fingerprint, Buffer.from(fingerprint))
+  );
 }
 
 export function verifyRecordSignature(
@@ -88,7 +118,11 @@ export function verifyRecordSignature(
 ): boolean {
   if (publicKey.length !== 1952) return false;
   try {
-    return ml_dsa65.verify(envelope.signature, envelope.signatureInput, publicKey);
+    return ml_dsa65.verify(
+      envelope.signature,
+      envelope.signatureInput,
+      publicKey,
+    );
   } catch {
     return false;
   }

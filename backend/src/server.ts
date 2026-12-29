@@ -7,6 +7,7 @@ import { AuthService } from "./auth/service.js";
 import { readConfig } from "./config/env.js";
 import { runMigrations } from "./db/migrations.js";
 import { VaultKeySetRepository } from "./vault/keyset-repository.js";
+import { VaultRecordRepository } from "./vault/record-repository.js";
 
 config({ path: new URL("../.env", import.meta.url) });
 const settings = readConfig();
@@ -18,7 +19,14 @@ try {
   const repository = new AuthRepository(pool);
   const service = new AuthService(repository);
   const keySetRepository = new VaultKeySetRepository(pool);
-  const app = createApp(settings, repository, service, keySetRepository);
+  const recordRepository = new VaultRecordRepository(pool);
+  const app = createApp(
+    settings,
+    repository,
+    service,
+    keySetRepository,
+    recordRepository,
+  );
   app.listen(settings.PORT, settings.HOST, () =>
     console.info(`Backend listening on ${settings.HOST}:${settings.PORT}`),
   );

@@ -1,7 +1,9 @@
 import type { Pool } from "pg";
 
 export class RecordConflictError extends Error {
-  constructor() { super("Record conflict"); }
+  constructor() {
+    super("Record conflict");
+  }
 }
 
 export interface StoredRecord {
@@ -22,7 +24,8 @@ interface RecordRow {
 
 function fromRow(row: RecordRow): StoredRecord {
   const revision = Number(row.revision);
-  if (!Number.isSafeInteger(revision)) throw new Error("Invalid stored revision");
+  if (!Number.isSafeInteger(revision))
+    throw new Error("Invalid stored revision");
   return {
     recordId: row.record_id,
     revision,
@@ -34,7 +37,8 @@ function fromRow(row: RecordRow): StoredRecord {
 
 function metadataFromRow(row: RecordRow): Omit<StoredRecord, "envelope"> {
   const revision = Number(row.revision);
-  if (!Number.isSafeInteger(revision)) throw new Error("Invalid stored revision");
+  if (!Number.isSafeInteger(revision))
+    throw new Error("Invalid stored revision");
   return {
     recordId: row.record_id,
     revision,
@@ -46,7 +50,11 @@ function metadataFromRow(row: RecordRow): Omit<StoredRecord, "envelope"> {
 export class VaultRecordRepository {
   constructor(private readonly pool: Pool) {}
 
-  async create(userId: string, recordId: string, envelope: Buffer): Promise<void> {
+  async create(
+    userId: string,
+    recordId: string,
+    envelope: Buffer,
+  ): Promise<void> {
     try {
       await this.pool.query(
         `INSERT INTO vault_records (user_id, record_id, revision, envelope)
@@ -54,7 +62,12 @@ export class VaultRecordRepository {
         [userId, recordId, envelope],
       );
     } catch (error) {
-      if (typeof error === "object" && error !== null && "code" in error && error.code === "23505")
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "23505"
+      )
         throw new RecordConflictError();
       throw error;
     }
@@ -70,7 +83,10 @@ export class VaultRecordRepository {
     return result.rows.map(metadataFromRow);
   }
 
-  async find(userId: string, recordId: string): Promise<StoredRecord | undefined> {
+  async find(
+    userId: string,
+    recordId: string,
+  ): Promise<StoredRecord | undefined> {
     const result = await this.pool.query<RecordRow>(
       `SELECT record_id, revision, envelope, created_at, updated_at
        FROM vault_records WHERE user_id = $1 AND record_id = $2`,
@@ -80,8 +96,11 @@ export class VaultRecordRepository {
   }
 
   async update(
-    userId: string, recordId: string, expectedRevision: number,
-    nextRevision: number, envelope: Buffer,
+    userId: string,
+    recordId: string,
+    expectedRevision: number,
+    nextRevision: number,
+    envelope: Buffer,
   ): Promise<"updated" | "missing" | "conflict"> {
     const updated = await this.pool.query(
       `UPDATE vault_records SET revision = $4, envelope = $5, updated_at = now()
@@ -97,7 +116,9 @@ export class VaultRecordRepository {
   }
 
   async delete(
-    userId: string, recordId: string, expectedRevision: number,
+    userId: string,
+    recordId: string,
+    expectedRevision: number,
   ): Promise<"deleted" | "missing" | "conflict"> {
     const deleted = await this.pool.query(
       `DELETE FROM vault_records

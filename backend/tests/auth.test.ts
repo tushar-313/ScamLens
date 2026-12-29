@@ -19,6 +19,7 @@ import {
   requireSession,
 } from "../src/middleware/authorization.js";
 import { VaultKeySetRepository } from "../src/vault/keyset-repository.js";
+import { VaultRecordRepository } from "../src/vault/record-repository.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl || !new URL(databaseUrl).pathname.endsWith("_test"))
@@ -41,6 +42,7 @@ function setup(production = false) {
       repository,
       service,
       new VaultKeySetRepository(pool),
+      new VaultRecordRepository(pool),
     ),
     config,
     repository,

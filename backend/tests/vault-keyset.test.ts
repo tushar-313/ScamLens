@@ -16,6 +16,7 @@ import {
   uuidToBytes,
 } from "../src/vault/keyset-format.js";
 import { VaultKeySetRepository } from "../src/vault/keyset-repository.js";
+import { VaultRecordRepository } from "../src/vault/record-repository.js";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 if (!databaseUrl || !new URL(databaseUrl).pathname.endsWith("_test"))
@@ -41,6 +42,7 @@ function setup() {
     auth,
     new AuthService(auth),
     new VaultKeySetRepository(pool),
+    new VaultRecordRepository(pool),
   );
 }
 
