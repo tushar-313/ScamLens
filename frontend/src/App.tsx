@@ -254,12 +254,86 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-aegis-border">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-5 text-xs text-aegis-muted">
-          <span>Aegis Trust — Explainable scam &amp; media inspection</span>
-          <span className="font-mono text-[11px]">
-            ML-KEM-768 · ML-DSA-65 · AES-256-GCM
-          </span>
+      <footer className="border-t border-aegis-border bg-aegis-bg">
+        <div className="mx-auto max-w-6xl px-5 py-12">
+          <div className="grid gap-10 md:grid-cols-12">
+            <div className="space-y-3 md:col-span-5">
+              <button
+                type="button"
+                onClick={() => {
+                  setView("landing");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="flex cursor-pointer items-baseline gap-2 text-left"
+              >
+                <span className="text-base font-bold tracking-tight text-aegis-text">
+                  Aegis
+                </span>
+                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-aegis-muted">
+                  Trust
+                </span>
+              </button>
+              <p className="max-w-sm text-sm leading-relaxed text-aegis-secondary">
+                Explainable scam, URL, QR, and media inspection backed by
+                client-side post-quantum cryptography.
+              </p>
+            </div>
+
+            <div className="space-y-3 md:col-span-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-aegis-text">
+                Product
+              </p>
+              <ul className="space-y-2 text-sm">
+                {NAV_ITEMS.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => openWorkspace(item.id)}
+                      className="cursor-pointer text-aegis-secondary transition hover:text-aegis-text"
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="space-y-3 md:col-span-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-aegis-text">
+                Resources
+              </p>
+              <ul className="space-y-2 text-sm">
+                <li>
+                  <a
+                    href="https://github.com/tushar-313/aegis_vault"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-aegis-secondary transition hover:text-aegis-text"
+                  >
+                    GitHub Repository
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/tushar-313/aegis_vault/issues"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-aegis-secondary transition hover:text-aegis-text"
+                  >
+                    Report an Issue
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-col justify-between gap-3 border-t border-aegis-border pt-6 text-xs text-aegis-muted sm:flex-row sm:items-center">
+            <span>© 2026 Aegis Trust. All rights reserved.</span>
+            <span>
+              Advisory risk signals only — verify high-stakes requests
+              independently.
+            </span>
+          </div>
         </div>
       </footer>
     </div>

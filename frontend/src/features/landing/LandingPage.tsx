@@ -75,13 +75,6 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
                 Open workspace
                 <ArrowRightIcon width={15} height={15} />
               </button>
-              <button
-                type="button"
-                onClick={() => onOpenWorkspace("vault")}
-                className="text-sm font-medium text-aegis-secondary underline decoration-aegis-border-strong underline-offset-4 transition hover:text-aegis-text hover:decoration-aegis-text"
-              >
-                Verify a proof card
-              </button>
             </div>
 
             {/* Clean horizontal metric strip */}
