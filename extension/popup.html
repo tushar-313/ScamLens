@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AEGIS TRUST</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <span class="gold-bar"></span>
+      <div>
+        <h1>AEGIS TRUST</h1>
+        <p class="subtitle">ANTI-SCAM CO-PILOT</p>
+      </div>
+    </header>
+
+    <main>
+      <label class="field-label" for="target-url">Active Tab / Link</label>
+      <input
+        id="target-url"
+        type="text"
+        placeholder="https://example.com"
+        spellcheck="false"
+      />
+
+      <label class="field-label" for="target-text">Message / Selection (Optional)</label>
+      <textarea
+        id="target-text"
+        rows="3"
+        placeholder="Paste suspicious SMS, job offer, or crypto pitch..."
+      ></textarea>
+
+      <div class="actions">
+        <button id="scan-btn" class="gold-btn">Inspect Now</button>
+        <button id="open-app-btn" class="ghost-btn">Open Web App</button>
+      </div>
+
+      <section id="result-box" class="result hidden"></section>
+    </main>
+
+    <footer>Local gateway: 127.0.0.1:3001</footer>
+    <script src="popup.js"></script>
+  </body>
+</html>
