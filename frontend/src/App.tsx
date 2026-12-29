@@ -1,24 +1,102 @@
+import { useEffect, useState } from "react";
+import ArchitectureView from "./features/architecture/ArchitectureView";
 import AuthPanel from "./features/auth/AuthPanel";
+import TrustAssistant from "./features/trust/TrustAssistant";
+import { trustApi, type TrustStatus } from "./services/trust";
+
+type Tab = "trust" | "vault" | "architecture";
+
+export interface VaultDraft {
+  title: string;
+  body: string;
+}
 
 export default function App() {
+  const [tab, setTab] = useState<Tab>("trust");
+  const [status, setStatus] = useState<TrustStatus | null>(null);
+  const [vaultDraft, setVaultDraft] = useState<VaultDraft | null>(null);
+
+  useEffect(() => {
+    void trustApi
+      .status()
+      .then(setStatus)
+      .catch(() => setStatus(null));
+  }, []);
+
+  function handleSealToVault(draft: VaultDraft) {
+    setVaultDraft(draft);
+    setTab("vault");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   return (
-    <main className="mx-auto max-w-3xl px-6 py-20">
-      <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-cyan-400">
-        Team Apex! · CodeSolstice '26
-      </p>
-      <h1 className="text-5xl font-bold tracking-tight">AEGIS VAULT</h1>
-      <p className="mt-4 text-xl text-slate-300">
-        Dual-Layer Zero-Trust Protection
-      </p>
-      <section className="mt-12 rounded-xl border border-slate-700 bg-slate-900 p-6">
-        <h2 className="text-lg font-semibold">Secure account access</h2>
-        <p className="mt-2 text-slate-400">
-          Account registration and sign-in are available. Encrypted vault
-          storage, dynamic PIN entry, privacy detection, and attack experiments
-          are still planned. Do not enter vault secrets.
-        </p>
-      </section>
-      <AuthPanel />
-    </main>
+    <div className="min-h-screen text-zinc-100">
+      <header className="sticky top-0 z-20 border-b border-aegis-border bg-black/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4">
+          <button
+            type="button"
+            onClick={() => setTab("trust")}
+            className="flex items-center gap-3 text-left"
+          >
+            <span className="gold-bar h-8 w-1.5 rounded-sm" />
+            <div>
+              <p className="text-lg font-bold tracking-[0.14em] text-aegis-gold">
+                AEGIS TRUST
+              </p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-zinc-400">
+                Digital Trust &amp; Risk Assistant
+              </p>
+            </div>
+          </button>
+
+          <nav className="flex flex-wrap items-center gap-1.5 rounded-lg border border-aegis-border bg-aegis-panel p-1">
+            {[
+              { id: "trust" as const, label: "Trust Assistant" },
+              { id: "vault" as const, label: "PQC Vault · Edge" },
+              { id: "architecture" as const, label: "Architecture" },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold tracking-wide transition ${
+                  tab === item.id
+                    ? "bg-aegis-gold text-black"
+                    : "text-zinc-300 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <p className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-zinc-500 lg:block">
+            Team Apex! · CodeSolstice &apos;26
+          </p>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-5 py-8">
+        {tab === "trust" && (
+          <TrustAssistant status={status} onSealToVault={handleSealToVault} />
+        )}
+        {tab === "vault" && (
+          <div className="space-y-4">
+            {vaultDraft && (
+              <div className="rounded-lg border border-aegis-gold/40 bg-aegis-gold/10 px-4 py-3 text-xs text-aegis-gold-soft">
+                Ready to seal report: <strong>{vaultDraft.title}</strong>
+              </div>
+            )}
+            <AuthPanel />
+          </div>
+        )}
+        {tab === "architecture" && <ArchitectureView />}
+      </main>
+
+      <footer className="mt-12 border-t border-aegis-border py-6 text-center font-mono text-[11px] text-zinc-500">
+        AEGIS TRUST · NSUT Delhi · Team Apex! (Aditya Singh &amp; Tushar Agarwal) ·
+        ML-KEM-768 + ML-DSA-65 + AES-256-GCM
+      </footer>
+    </div>
   );
 }

@@ -1,6 +1,57 @@
 @import "tailwindcss";
+
+@theme {
+  --color-aegis-bg: #050505;
+  --color-aegis-panel: #0c0c0e;
+  --color-aegis-panel-2: #121215;
+  --color-aegis-border: #26241f;
+  --color-aegis-gold: #f3c95b;
+  --color-aegis-gold-deep: #c9961b;
+  --color-aegis-gold-soft: #f9e49e;
+  --color-aegis-muted: #a3a3ad;
+}
+
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  color: #f8fafc;
-  background: #020617;
+  color-scheme: dark;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: #f5f5f4;
+  background: #050505;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      900px 420px at 82% -6%,
+      rgba(243, 201, 91, 0.14),
+      transparent 65%
+    ),
+    radial-gradient(
+      700px 360px at 0% 10%,
+      rgba(201, 150, 27, 0.08),
+      transparent 60%
+    ),
+    #050505;
+}
+
+.gold-bar {
+  background: linear-gradient(180deg, #f3c95b 0%, #9b7313 100%);
+}
+
+.gold-button {
+  background: linear-gradient(135deg, #f3c95b 0%, #d4a017 100%);
+  color: #090909;
+}
+
+.gold-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f9da7e 0%, #e1ae26 100%);
+}
+
+.gold-outline {
+  border-color: rgba(243, 201, 91, 0.35);
 }
