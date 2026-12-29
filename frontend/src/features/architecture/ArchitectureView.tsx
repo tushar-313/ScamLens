@@ -40,7 +40,7 @@ export default function ArchitectureView() {
   return (
     <div className="space-y-10">
       <header className="max-w-2xl space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
           System architecture
         </h1>
         <p className="text-sm leading-relaxed text-aegis-secondary">
@@ -59,7 +59,7 @@ export default function ArchitectureView() {
                 <Icon width={18} height={18} />
               </span>
               <div className="space-y-1.5">
-                <h2 className="text-base font-semibold text-white">
+                <h2 className="text-base font-semibold text-aegis-text">
                   {svc.title}
                 </h2>
                 <p className="text-sm leading-relaxed text-aegis-secondary">
@@ -82,24 +82,24 @@ export default function ArchitectureView() {
             <LockIcon width={18} height={18} />
           </span>
           <div className="max-w-2xl space-y-1.5">
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-aegis-text">
               Post-quantum evidence vault
             </h2>
             <p className="text-sm leading-relaxed text-aegis-secondary">
               Flagged reports can be sealed client-side in the browser using{" "}
-              <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+              <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
                 ML-KEM-768
               </code>
               ,{" "}
-              <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+              <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
                 AES-256-GCM
               </code>
               , and{" "}
-              <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+              <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
                 SHA3-256
               </code>
               , signed with{" "}
-              <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+              <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
                 ML-DSA-65
               </code>
               . Exported proof cards verify offline without a server; persistent

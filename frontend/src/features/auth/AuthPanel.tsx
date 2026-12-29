@@ -101,7 +101,7 @@ export default function AuthPanel({ onSessionChange }: Props) {
   return (
     <section className="ui-panel p-6" aria-label="Account access">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-white">Account access</h2>
+        <h2 className="text-base font-semibold text-aegis-text">Account access</h2>
         {!session && (
           <div className="flex gap-1">
             <button
@@ -111,7 +111,7 @@ export default function AuthPanel({ onSessionChange }: Props) {
               className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
                 mode === "login"
                   ? "bg-aegis-gold/15 text-aegis-gold-soft"
-                  : "text-aegis-muted hover:text-white"
+                  : "text-aegis-muted hover:text-aegis-text"
               }`}
             >
               Sign in
@@ -123,7 +123,7 @@ export default function AuthPanel({ onSessionChange }: Props) {
               className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
                 mode === "register"
                   ? "bg-aegis-gold/15 text-aegis-gold-soft"
-                  : "text-aegis-muted hover:text-white"
+                  : "text-aegis-muted hover:text-aegis-text"
               }`}
             >
               Register

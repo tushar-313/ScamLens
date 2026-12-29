@@ -288,20 +288,20 @@ export default function VaultPanel({
     <div className="space-y-8">
       <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="max-w-2xl space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
             Post-quantum evidence vault
           </h1>
           <p className="text-sm leading-relaxed text-aegis-secondary">
             Encrypt reports and notes client-side with{" "}
-            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+            <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
               ML-KEM-768
             </code>
             ,{" "}
-            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+            <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
               AES-256-GCM
             </code>
             , and{" "}
-            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+            <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
               ML-DSA-65
             </code>{" "}
             signatures.
@@ -330,7 +330,7 @@ export default function VaultPanel({
           <button
             type="button"
             onClick={onClearDraft}
-            className="text-xs underline hover:text-white"
+            className="text-xs underline hover:text-aegis-text"
           >
             Clear
           </button>
@@ -342,7 +342,7 @@ export default function VaultPanel({
       <section className="ui-panel p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-xl space-y-1">
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-aegis-text">
               Local round-trip encryption check
             </h2>
             <p className="text-xs leading-relaxed text-aegis-secondary">
@@ -363,7 +363,7 @@ export default function VaultPanel({
         </div>
 
         {sandboxError && (
-          <p className="mt-4 text-sm text-red-300">{sandboxError}</p>
+          <p className="mt-4 text-sm text-red-700 dark:text-red-300">{sandboxError}</p>
         )}
 
         {sandboxResult && (
@@ -378,25 +378,25 @@ export default function VaultPanel({
               <dl className="tabular grid grid-cols-2 gap-2 pt-2 text-xs">
                 <div>
                   <dt className="text-aegis-muted">Envelope</dt>
-                  <dd className="font-mono text-white">
+                  <dd className="font-mono text-aegis-text">
                     {sandboxResult.envelopeBytes} B
                   </dd>
                 </div>
                 <div>
                   <dt className="text-aegis-muted">KEM ciphertext</dt>
-                  <dd className="font-mono text-white">
+                  <dd className="font-mono text-aegis-text">
                     {sandboxResult.kemCiphertextBytes} B
                   </dd>
                 </div>
                 <div>
                   <dt className="text-aegis-muted">ML-DSA signature</dt>
-                  <dd className="font-mono text-white">
+                  <dd className="font-mono text-aegis-text">
                     {sandboxResult.signatureBytes} B
                   </dd>
                 </div>
                 <div>
                   <dt className="text-aegis-muted">Status</dt>
-                  <dd className="inline-flex items-center gap-1 text-emerald-300">
+                  <dd className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
                     <CheckCircleIcon width={13} height={13} />
                     Verified
                   </dd>
@@ -408,10 +408,10 @@ export default function VaultPanel({
             </div>
 
             <div className="space-y-2 border-t border-aegis-border pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
-              <p className="text-xs font-medium text-emerald-300">
+              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 Decrypted in browser after signature check
               </p>
-              <p className="text-sm font-medium text-white">
+              <p className="text-sm font-medium text-aegis-text">
                 {sandboxResult.verifiedDecrypted.title}
               </p>
               <pre className="max-h-36 overflow-auto whitespace-pre-wrap rounded-md border border-aegis-border bg-aegis-well p-3 font-mono text-xs text-aegis-secondary">
@@ -426,7 +426,7 @@ export default function VaultPanel({
         <AuthPanel onSessionChange={handleSessionChange} />
 
         <section className="ui-panel p-6">
-          <h2 className="text-base font-semibold text-white">
+          <h2 className="text-base font-semibold text-aegis-text">
             Persistent encrypted vault
           </h2>
           {vaultNotice && (
@@ -471,7 +471,7 @@ export default function VaultPanel({
                 Save this 24-word recovery phrase offline (never sent to the
                 server):
               </p>
-              <div className="rounded-lg border border-aegis-border-strong bg-aegis-well p-3 font-mono text-xs leading-6 text-white">
+              <div className="rounded-lg border border-aegis-border-strong bg-aegis-well p-3 font-mono text-xs leading-6 text-aegis-text">
                 {pendingSetup.mnemonic}
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -576,7 +576,7 @@ export default function VaultPanel({
                   return (
                     <div key={rec.recordId} className="space-y-2 py-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-zinc-200">
+                        <span className="font-mono text-aegis-text">
                           {dec
                             ? dec.title
                             : `${rec.recordId.slice(0, 8)}… (encrypted)`}
@@ -596,7 +596,7 @@ export default function VaultPanel({
                           <button
                             type="button"
                             onClick={() => void removeRecord(rec)}
-                            className="text-red-300 hover:underline"
+                            className="text-red-700 dark:text-red-300 hover:underline"
                           >
                             Delete
                           </button>

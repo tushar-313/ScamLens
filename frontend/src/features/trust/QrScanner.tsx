@@ -118,7 +118,7 @@ export default function QrScanner({ onDecoded }: Props) {
             className="mt-0.5 shrink-0 text-aegis-gold"
           />
           <div>
-            <p className="text-sm font-medium text-white">QR code decoder</p>
+            <p className="text-sm font-medium text-aegis-text">QR code decoder</p>
             <p className="text-xs text-aegis-muted">
               Decodes URLs and{" "}
               <code className="font-mono text-aegis-gold-soft">upi://pay</code>{" "}
@@ -162,7 +162,7 @@ export default function QrScanner({ onDecoded }: Props) {
         <p className="mt-2.5 text-xs text-aegis-gold-soft">{status}</p>
       )}
       {decoded && (
-        <p className="mt-2 break-all rounded-md border border-aegis-border bg-aegis-panel px-3 py-2 font-mono text-xs text-emerald-300">
+        <p className="mt-2 break-all rounded-md border border-aegis-border bg-aegis-panel px-3 py-2 font-mono text-xs text-emerald-700 dark:text-emerald-300">
           {decoded}
         </p>
       )}

@@ -50,15 +50,15 @@ function bandMeta(band: TrustAnalysisResult["risk_band"]): {
       return {
         label: "Critical risk",
         barClass: "bg-red-500",
-        badgeClass: "border-red-500/35 bg-red-500/12 text-red-300",
-        textClass: "text-red-400",
+        badgeClass: "border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-300",
+        textClass: "text-red-600 dark:text-red-400",
       };
     case "elevated":
       return {
         label: "Elevated risk",
         barClass: "bg-amber-500",
-        badgeClass: "border-amber-500/35 bg-amber-500/12 text-amber-300",
-        textClass: "text-amber-400",
+        badgeClass: "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300",
+        textClass: "text-amber-700 dark:text-amber-400",
       };
     case "guarded":
       return {
@@ -71,8 +71,8 @@ function bandMeta(band: TrustAnalysisResult["risk_band"]): {
       return {
         label: "Low signal",
         barClass: "bg-emerald-500",
-        badgeClass: "border-emerald-500/35 bg-emerald-500/12 text-emerald-300",
-        textClass: "text-emerald-400",
+        badgeClass: "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+        textClass: "text-emerald-700 dark:text-emerald-400",
       };
   }
 }
@@ -80,13 +80,13 @@ function bandMeta(band: TrustAnalysisResult["risk_band"]): {
 function severityPill(severity: Severity): string {
   switch (severity) {
     case "critical":
-      return "border-red-500/35 bg-red-500/12 text-red-300";
+      return "border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-300";
     case "high":
-      return "border-orange-500/35 bg-orange-500/12 text-orange-300";
+      return "border-orange-500/35 bg-orange-500/12 text-orange-700 dark:text-orange-300";
     case "medium":
       return "border-aegis-gold/35 bg-aegis-gold/12 text-aegis-gold-soft";
     case "low":
-      return "border-sky-500/30 bg-sky-500/12 text-sky-300";
+      return "border-sky-500/30 bg-sky-500/12 text-sky-700 dark:text-sky-300";
     default:
       return "border-aegis-border-strong bg-aegis-panel-2 text-aegis-secondary";
   }
@@ -106,9 +106,9 @@ function renderHighlightedText(text: string, highlights: TextHighlight[]) {
     const end = Math.min(text.length, h.end);
     const markStyle =
       h.category === "misinformation"
-        ? "border-sky-400/50 bg-sky-500/15 text-sky-100"
+        ? "border-sky-400/50 bg-sky-500/15 text-sky-900 dark:text-sky-100"
         : h.severity === "critical" || h.severity === "high"
-          ? "border-red-400/50 bg-red-500/15 text-red-100"
+          ? "border-red-400/50 bg-red-500/15 text-red-900 dark:text-red-100"
           : "border-aegis-gold/55 bg-aegis-gold/15 text-aegis-gold-soft";
     parts.push({
       key: `h-${h.start}-${end}`,
@@ -301,7 +301,7 @@ export default function TrustAssistant({
       {/* Page header — calm, authoritative, zero eyebrow */}
       <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="max-w-2xl space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
             Inspect a message, link, QR code, or screenshot
           </h1>
           <p className="text-sm leading-relaxed text-aegis-secondary">
@@ -392,7 +392,7 @@ export default function TrustAssistant({
                     alt="Uploaded media preview"
                     className="mx-auto max-h-36 rounded border border-aegis-border object-contain"
                   />
-                  <p className="truncate text-xs font-medium text-white">
+                  <p className="truncate text-xs font-medium text-aegis-text">
                     {mediaFile.name}
                   </p>
                   <p className="tabular text-xs text-aegis-muted">
@@ -404,7 +404,7 @@ export default function TrustAssistant({
                   <span className="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-lg border border-aegis-border-strong bg-aegis-panel text-aegis-secondary">
                     <ImageIcon width={18} height={18} />
                   </span>
-                  <p className="text-sm font-medium text-zinc-200">
+                  <p className="text-sm font-medium text-aegis-text">
                     Drop or choose an image
                   </p>
                   <p className="text-xs text-aegis-muted">
@@ -419,7 +419,7 @@ export default function TrustAssistant({
         {error && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-sm text-red-200"
+            className="flex items-center gap-2 rounded-lg border border-red-500/35 bg-red-500/10 px-4 py-2.5 text-sm text-red-800 dark:text-red-200"
           >
             <AlertTriangleIcon width={16} height={16} className="shrink-0" />
             <span>{error}</span>
@@ -436,7 +436,7 @@ export default function TrustAssistant({
                     key={sample.id}
                     type="button"
                     onClick={() => loadSample(sample)}
-                    className="rounded-md border border-aegis-border bg-aegis-well px-2.5 py-1 text-xs text-aegis-secondary transition hover:border-aegis-border-strong hover:text-white"
+                    className="rounded-md border border-aegis-border bg-aegis-well px-2.5 py-1 text-xs text-aegis-secondary transition hover:border-aegis-border-strong hover:text-aegis-text"
                     title={sample.description}
                   >
                     {sample.title}
@@ -472,7 +472,7 @@ export default function TrustAssistant({
       {result && meta && (
         <div className="space-y-6">
           {result.gateway.engineStatus === "degraded" && (
-            <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+            <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
               <AlertTriangleIcon width={16} height={16} className="shrink-0" />
               <span>
                 AI engine unreachable — showing gateway URL and file-header
@@ -482,14 +482,14 @@ export default function TrustAssistant({
           )}
 
           {matchedCommunity.length > 0 && (
-            <div className="flex items-start gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            <div className="flex items-start gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-800 dark:text-red-200">
               <ShieldAlertIcon width={18} height={18} className="mt-0.5 shrink-0" />
               <div className="space-y-1">
-                <p className="font-medium text-red-100">
+                <p className="font-medium text-red-900 dark:text-red-100">
                   Community ledger match
                 </p>
                 {matchedCommunity.map((m) => (
-                  <p key={m.sha3Hash} className="text-xs text-red-100/90">
+                  <p key={m.sha3Hash} className="text-xs text-red-800 dark:text-red-100/90">
                     <code className="font-mono">
                       {m.record?.defangedIndicator}
                     </code>{" "}
@@ -525,10 +525,10 @@ export default function TrustAssistant({
                     {result.uncertainty.margin})
                   </span>
                 </div>
-                <h2 className="text-xl font-semibold tracking-tight text-white md:text-2xl">
+                <h2 className="text-xl font-semibold tracking-tight text-aegis-text md:text-2xl">
                   {result.primary_threat}
                 </h2>
-                <p className="text-sm leading-relaxed text-zinc-200">
+                <p className="text-sm leading-relaxed text-aegis-text">
                   {result.summary}
                 </p>
                 <p className="text-sm leading-relaxed text-aegis-secondary">
@@ -605,7 +605,7 @@ export default function TrustAssistant({
             {/* Top-5 archetype breakdown as clean horizontal ledger rows */}
             {result.scam_archetypes && result.scam_archetypes.length > 0 && (
               <div className="mt-7 border-t border-aegis-border pt-6">
-                <h3 className="mb-3 text-sm font-medium text-white">
+                <h3 className="mb-3 text-sm font-medium text-aegis-text">
                   Scam category scores
                 </h3>
                 <div className="grid gap-x-8 gap-y-3 md:grid-cols-2">
@@ -622,7 +622,7 @@ export default function TrustAssistant({
                         >
                           {arch.label}
                         </span>
-                        <span className="tabular font-mono text-zinc-200">
+                        <span className="tabular font-mono text-aegis-text">
                           {arch.score}
                         </span>
                       </div>
@@ -646,13 +646,13 @@ export default function TrustAssistant({
                 <ShieldAlertIcon
                   width={18}
                   height={18}
-                  className="mt-0.5 shrink-0 text-red-300"
+                  className="mt-0.5 shrink-0 text-red-700 dark:text-red-300"
                 />
                 <div className="flex-1 space-y-2">
-                  <h3 className="text-sm font-semibold text-red-100">
+                  <h3 className="text-sm font-semibold text-red-900 dark:text-red-100">
                     UPI payment intent detected
                   </h3>
-                  <p className="text-xs leading-relaxed text-red-100/85">
+                  <p className="text-xs leading-relaxed text-red-800 dark:text-red-100/85">
                     Entering a UPI PIN or scanning a payment QR always sends
                     money out — it is never required to receive a refund or
                     cashback.
@@ -661,7 +661,7 @@ export default function TrustAssistant({
                     {result.upi_signals.map((u) => (
                       <div
                         key={u.raw}
-                        className="rounded-lg border border-red-500/25 bg-black/40 p-3 font-mono text-xs text-zinc-200"
+                        className="rounded-lg border border-red-500/25 bg-aegis-well p-3 font-mono text-xs text-aegis-text"
                       >
                         <p>Payee: {u.payee_name ?? "—"}</p>
                         <p>UPI ID: {u.payee_address ?? "—"}</p>
@@ -681,14 +681,14 @@ export default function TrustAssistant({
           {scannedText.trim() && result.highlights.length > 0 && (
             <section className="ui-panel p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-white">
+                <h3 className="text-sm font-semibold text-aegis-text">
                   Highlighted evidence
                 </h3>
                 <span className="text-xs text-aegis-muted">
                   Hover any marked phrase for details
                 </span>
               </div>
-              <p className="max-w-prose whitespace-pre-wrap rounded-lg border border-aegis-border bg-aegis-well p-4 text-sm leading-7 text-zinc-200">
+              <p className="max-w-prose whitespace-pre-wrap rounded-lg border border-aegis-border bg-aegis-well p-4 text-sm leading-7 text-aegis-text">
                 {renderHighlightedText(scannedText, result.highlights)}
               </p>
             </section>
@@ -697,7 +697,7 @@ export default function TrustAssistant({
           {/* Observed vs Uncertain — single flattened panel split by hairline */}
           <section className="ui-panel grid divide-y divide-aegis-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
             <div className="p-6">
-              <h3 className="text-sm font-semibold text-white">
+              <h3 className="text-sm font-semibold text-aegis-text">
                 Observed signals ({groupedEvidence.observed.length})
               </h3>
               <ul className="mt-2.5 space-y-1 text-xs leading-relaxed text-aegis-secondary">
@@ -714,7 +714,7 @@ export default function TrustAssistant({
                   groupedEvidence.observed.map((item) => (
                     <article key={item.id} className="space-y-1.5 py-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-sm font-medium text-white">
+                        <h4 className="text-sm font-medium text-aegis-text">
                           {item.title}
                         </h4>
                         <span
@@ -741,7 +741,7 @@ export default function TrustAssistant({
             </div>
 
             <div className="p-6">
-              <h3 className="text-sm font-semibold text-white">
+              <h3 className="text-sm font-semibold text-aegis-text">
                 Uncertain &amp; unverified ({groupedEvidence.unverified.length})
               </h3>
               <ul className="mt-2.5 space-y-1 text-xs leading-relaxed text-aegis-secondary">
@@ -756,9 +756,9 @@ export default function TrustAssistant({
                       <HelpCircleIcon
                         width={14}
                         height={14}
-                        className="shrink-0 text-sky-400"
+                        className="shrink-0 text-sky-600 dark:text-sky-400"
                       />
-                      <h4 className="text-sm font-medium text-sky-100">
+                      <h4 className="text-sm font-medium text-sky-900 dark:text-sky-100">
                         {item.title}
                       </h4>
                     </div>
@@ -773,9 +773,9 @@ export default function TrustAssistant({
                       <CheckCircleIcon
                         width={14}
                         height={14}
-                        className="shrink-0 text-emerald-400"
+                        className="shrink-0 text-emerald-700 dark:text-emerald-400"
                       />
-                      <h4 className="text-sm font-medium text-emerald-200">
+                      <h4 className="text-sm font-medium text-emerald-800 dark:text-emerald-200">
                         {item.title}
                       </h4>
                     </div>
@@ -803,7 +803,7 @@ export default function TrustAssistant({
             <div className="grid gap-6 lg:grid-cols-2">
               {result.url_signals.length > 0 && (
                 <section className="ui-panel p-6">
-                  <h3 className="mb-4 text-sm font-semibold text-white">
+                  <h3 className="mb-4 text-sm font-semibold text-aegis-text">
                     Link anatomy
                   </h3>
                   <div className="divide-y divide-aegis-border">
@@ -817,7 +817,7 @@ export default function TrustAssistant({
               {result.media_signal && (
                 <section className="ui-panel p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-white">
+                    <h3 className="text-sm font-semibold text-aegis-text">
                       Media forensics
                     </h3>
                     {result.media_forensics.ela_preview_data_url && (
@@ -833,20 +833,20 @@ export default function TrustAssistant({
                   <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                     <div>
                       <dt className="text-aegis-muted">File</dt>
-                      <dd className="truncate text-zinc-200">
+                      <dd className="truncate text-aegis-text">
                         {result.media_signal.file_name ?? "—"}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-aegis-muted">MIME</dt>
-                      <dd className="font-mono text-zinc-200">
+                      <dd className="font-mono text-aegis-text">
                         {result.media_signal.detected_mime ?? "unknown"}
                         {result.media_signal.mime_mismatch ? " (mismatch)" : ""}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-aegis-muted">Dimensions</dt>
-                      <dd className="tabular text-zinc-200">
+                      <dd className="tabular text-aegis-text">
                         {result.media_forensics.dimensions ??
                           (result.media_signal.width &&
                           result.media_signal.height
@@ -856,7 +856,7 @@ export default function TrustAssistant({
                     </div>
                     <div>
                       <dt className="text-aegis-muted">EXIF</dt>
-                      <dd className="text-zinc-200">
+                      <dd className="text-aegis-text">
                         {result.media_signal.has_exif ? "Present" : "Missing"}
                       </dd>
                     </div>
@@ -897,14 +897,14 @@ export default function TrustAssistant({
 
           {/* Actionable next steps — clean checklist rows */}
           <section className="ui-panel p-6">
-            <h3 className="text-sm font-semibold text-white">Next steps</h3>
+            <h3 className="text-sm font-semibold text-aegis-text">Next steps</h3>
             <div className="mt-3 divide-y divide-aegis-border border-t border-aegis-border">
               {result.next_steps.map((step) => {
                 const checked = Boolean(checkedSteps[step.id]);
                 return (
                   <label
                     key={step.id}
-                    className="flex cursor-pointer items-start gap-3 py-3.5 transition hover:bg-white/[0.015]"
+                    className="flex cursor-pointer items-start gap-3 py-3.5 transition hover:bg-aegis-panel-2"
                   >
                     <input
                       type="checkbox"
@@ -923,7 +923,7 @@ export default function TrustAssistant({
                           className={`text-sm font-medium ${
                             checked
                               ? "text-aegis-muted line-through"
-                              : "text-white"
+                              : "text-aegis-text"
                           }`}
                         >
                           {step.title}

@@ -47,8 +47,8 @@ export default function UrlAnatomyXRay({ signal }: Props) {
         <span
           className={`rounded border px-2 py-1 ${
             signal.is_http_only
-              ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+              ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           }`}
           title="Protocol"
         >
@@ -58,7 +58,7 @@ export default function UrlAnatomyXRay({ signal }: Props) {
           <span
             className={`rounded border px-2 py-1 ${
               signal.subdomain_count >= 2
-                ? "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-200"
                 : "border-aegis-border bg-aegis-well text-aegis-secondary"
             }`}
             title="Subdomain"
@@ -69,7 +69,7 @@ export default function UrlAnatomyXRay({ signal }: Props) {
         <span
           className={`rounded border px-2.5 py-1 font-semibold ${
             rootRisky
-              ? "border-red-500/45 bg-red-500/15 text-red-200"
+              ? "border-red-500/45 bg-red-500/15 text-red-800 dark:text-red-200"
               : "border-aegis-gold/40 bg-aegis-gold/10 text-aegis-gold-soft"
           }`}
           title="Registered root domain"
@@ -80,7 +80,7 @@ export default function UrlAnatomyXRay({ signal }: Props) {
           <span
             className={`max-w-full truncate rounded border px-2 py-1 ${
               signal.suspicious_path_terms.length > 0
-                ? "border-orange-500/35 bg-orange-500/10 text-orange-200"
+                ? "border-orange-500/35 bg-orange-500/10 text-orange-800 dark:text-orange-200"
                 : "border-aegis-border bg-aegis-well text-aegis-muted"
             }`}
             title="Path and query"
@@ -91,7 +91,7 @@ export default function UrlAnatomyXRay({ signal }: Props) {
       </div>
 
       {signal.lookalike_brand && (
-        <div className="flex items-start gap-2 rounded-md border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+        <div className="flex items-start gap-2 rounded-md border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs text-red-800 dark:text-red-200">
           <AlertTriangleIcon width={14} height={14} className="mt-0.5 shrink-0" />
           <span>
             References <strong>{signal.lookalike_brand}</strong> inside an
@@ -115,7 +115,7 @@ export default function UrlAnatomyXRay({ signal }: Props) {
           {signal.flags.map((flag) => (
             <span
               key={flag}
-              className="rounded border border-aegis-border-strong bg-aegis-panel-2 px-2 py-0.5 text-[11px] text-amber-200"
+              className="rounded border border-aegis-border-strong bg-aegis-panel-2 px-2 py-0.5 text-[11px] text-amber-800 dark:text-amber-200"
             >
               {flag.replaceAll("_", " ")}
             </span>

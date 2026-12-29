@@ -208,7 +208,7 @@ export default function ProofCardPanel({ proofSource }: Props) {
     <section className="ui-panel p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl space-y-1">
-          <h2 className="text-base font-semibold text-white">
+          <h2 className="text-base font-semibold text-aegis-text">
             Signed proof card verifier
           </h2>
           <p className="text-xs leading-relaxed text-aegis-secondary">
@@ -261,7 +261,7 @@ export default function ProofCardPanel({ proofSource }: Props) {
               type="button"
               disabled={!verifyInput.trim()}
               onClick={simulateTamper}
-              className="ui-btn-ghost py-1 text-xs text-red-300 hover:bg-red-500/10 hover:text-red-200 disabled:opacity-40"
+              className="ui-btn-ghost py-1 text-xs text-red-700 dark:text-red-300 hover:bg-red-500/10 hover:text-red-800 dark:text-red-200 disabled:opacity-40"
             >
               <AlertTriangleIcon width={13} height={13} />
               Test tamper
@@ -294,8 +294,8 @@ export default function ProofCardPanel({ proofSource }: Props) {
             role="status"
             className={`flex items-center gap-2.5 rounded-lg border px-4 py-3 text-xs ${
               verification.valid
-                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
-                : "border-red-500/40 bg-red-500/10 text-red-200"
+                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                : "border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200"
             }`}
           >
             {verification.valid ? (

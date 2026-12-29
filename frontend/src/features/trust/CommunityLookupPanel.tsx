@@ -89,12 +89,12 @@ export default function CommunityLookupPanel() {
     <div className="space-y-8">
       <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="max-w-2xl space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
             Community trust lookup
           </h1>
           <p className="text-sm leading-relaxed text-aegis-secondary">
             Check or report domains, links, and UPI handles using normalized{" "}
-            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
+            <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
               SHA3-256
             </code>{" "}
             hashes. Raw private messages are never stored.
@@ -104,7 +104,7 @@ export default function CommunityLookupPanel() {
         {summary && (
           <div className="flex items-center gap-6 border-l border-aegis-border pl-5 text-sm">
             <div>
-              <p className="tabular font-mono text-xl font-semibold text-white">
+              <p className="tabular font-mono text-xl font-semibold text-aegis-text">
                 {summary.totalIndicators}
               </p>
               <p className="text-xs text-aegis-muted">Indicators</p>
@@ -131,7 +131,7 @@ export default function CommunityLookupPanel() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="ui-panel p-6">
-          <h2 className="text-base font-semibold text-white">
+          <h2 className="text-base font-semibold text-aegis-text">
             Check an indicator
           </h2>
           <p className="mt-1 text-xs text-aegis-muted">
@@ -158,7 +158,7 @@ export default function CommunityLookupPanel() {
             <div className="mt-5 border-t border-aegis-border pt-4">
               {lookupResult.matched && lookupResult.record ? (
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-sm font-medium text-red-300">
+                  <div className="flex items-center gap-2 text-sm font-medium text-red-700 dark:text-red-300">
                     <AlertTriangleIcon width={16} height={16} />
                     <span>
                       {lookupResult.status === "community_verified"
@@ -166,7 +166,7 @@ export default function CommunityLookupPanel() {
                         : "Reported by community"}
                     </span>
                   </div>
-                  <p className="font-mono text-sm font-medium text-white">
+                  <p className="font-mono text-sm font-medium text-aegis-text">
                     {lookupResult.record.defangedIndicator}
                   </p>
                   <p className="text-xs leading-relaxed text-aegis-secondary">
@@ -183,13 +183,13 @@ export default function CommunityLookupPanel() {
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-sm font-medium text-sky-300">
+                  <div className="flex items-center gap-2 text-sm font-medium text-sky-700 dark:text-sky-300">
                     <HelpCircleIcon width={16} height={16} />
                     <span>No reports yet</span>
                   </div>
                   <p className="text-xs leading-relaxed text-aegis-secondary">
                     Nothing matched{" "}
-                    <code className="font-mono text-white">
+                    <code className="font-mono text-aegis-text">
                       {lookupResult.queryNormalized}
                     </code>
                     . Absence of reports does not confirm safety — inspect it in
@@ -205,7 +205,7 @@ export default function CommunityLookupPanel() {
         </section>
 
         <section className="ui-panel p-6">
-          <h2 className="text-base font-semibold text-white">
+          <h2 className="text-base font-semibold text-aegis-text">
             Report an indicator
           </h2>
           <p className="mt-1 text-xs text-aegis-muted">
@@ -272,7 +272,7 @@ export default function CommunityLookupPanel() {
       {summary && (
         <section className="ui-panel overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-aegis-border px-6 py-4">
-            <h2 className="text-sm font-semibold text-white">
+            <h2 className="text-sm font-semibold text-aegis-text">
               Recent reported indicators
             </h2>
             <span className="text-xs text-aegis-muted">
@@ -282,7 +282,7 @@ export default function CommunityLookupPanel() {
 
           {summary.recent.length === 0 ? (
             <div className="px-6 py-10 text-center">
-              <p className="text-sm font-medium text-zinc-200">
+              <p className="text-sm font-medium text-aegis-text">
                 The ledger is empty
               </p>
               <p className="mt-1 text-xs text-aegis-muted">
@@ -306,18 +306,18 @@ export default function CommunityLookupPanel() {
                   {summary.recent.map((rec) => (
                     <tr
                       key={rec.sha3Hash}
-                      className="transition hover:bg-white/[0.02]"
+                      className="transition hover:bg-aegis-panel-2"
                     >
                       <td className="px-6 py-3 font-mono text-xs text-aegis-gold-soft">
                         {rec.defangedIndicator}
                       </td>
-                      <td className="px-4 py-3 text-xs text-zinc-200">
+                      <td className="px-4 py-3 text-xs text-aegis-text">
                         {ARCHETYPE_DISPLAY_LABELS[rec.category]}
                       </td>
                       <td className="px-4 py-3 text-xs uppercase text-aegis-muted">
                         {rec.indicatorType}
                       </td>
-                      <td className="tabular px-4 py-3 text-right font-mono text-xs text-white">
+                      <td className="tabular px-4 py-3 text-right font-mono text-xs text-aegis-text">
                         {rec.reportCount}
                       </td>
                       <td className="max-w-xs truncate px-6 py-3 text-xs text-aegis-secondary">
