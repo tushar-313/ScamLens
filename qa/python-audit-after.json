@@ -1,0 +1,12 @@
+[
+  {
+    "name": "pillow",
+    "version": "13.0.0",
+    "advisories": [
+      {
+        "id": "GHSA-rr9w-vmjp-9cg9",
+        "fix_versions": []
+      }
+    ]
+  }
+]

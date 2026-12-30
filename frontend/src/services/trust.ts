@@ -241,31 +241,68 @@ export class TrustApiError extends Error {
   }
 }
 
+async function timedFetch(
+  url: string,
+  options: RequestInit = {},
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+    const body = await response.arrayBuffer();
+    return new Response(
+      [204, 205, 304].includes(response.status) ? null : body,
+      {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      },
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const trustApi = {
   async status(): Promise<TrustStatus> {
-    const res = await fetch(apiUrl("/trust/status"));
+    const res = await timedFetch(apiUrl("/trust/status"));
     if (!res.ok)
-      throw new TrustApiError(res.status, "STATUS_FAILED", "Status unavailable");
+      throw new TrustApiError(
+        res.status,
+        "STATUS_FAILED",
+        "Status unavailable",
+      );
     return (await res.json()) as TrustStatus;
   },
 
   async samples(): Promise<DemoSample[]> {
-    const res = await fetch(apiUrl("/trust/samples"));
+    const res = await timedFetch(apiUrl("/trust/samples"));
     if (!res.ok)
-      throw new TrustApiError(res.status, "SAMPLES_FAILED", "Samples unavailable");
+      throw new TrustApiError(
+        res.status,
+        "SAMPLES_FAILED",
+        "Samples unavailable",
+      );
     const body = (await res.json()) as { samples: DemoSample[] };
     return body.samples;
   },
 
   async community(): Promise<CommunitySummary> {
-    const res = await fetch(apiUrl("/trust/community"));
+    const res = await timedFetch(apiUrl("/trust/community"));
     if (!res.ok)
-      throw new TrustApiError(res.status, "COMMUNITY_FAILED", "Community lookup unavailable");
+      throw new TrustApiError(
+        res.status,
+        "COMMUNITY_FAILED",
+        "Community lookup unavailable",
+      );
     return (await res.json()) as CommunitySummary;
   },
 
   async lookupCommunity(indicator: string): Promise<CommunityLookupResult> {
-    const res = await fetch(apiUrl("/trust/community/lookup"), {
+    const res = await timedFetch(apiUrl("/trust/community/lookup"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ indicator }),
@@ -280,13 +317,17 @@ export const trustApi = {
     category: ScamArchetypeKey;
     note?: string;
   }): Promise<CommunityRecord> {
-    const res = await fetch(apiUrl("/trust/community/report"), {
+    const res = await timedFetch(apiUrl("/trust/community/report"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     });
     if (!res.ok)
-      throw new TrustApiError(res.status, "REPORT_FAILED", "Could not submit report");
+      throw new TrustApiError(
+        res.status,
+        "REPORT_FAILED",
+        "Could not submit report",
+      );
     const body = (await res.json()) as { record: CommunityRecord };
     return body.record;
   },
@@ -301,15 +342,14 @@ export const trustApi = {
       file_name?: string;
     };
   }): Promise<TrustAnalysisResult> {
-    const res = await fetch(apiUrl("/trust/analyze"), {
+    const res = await timedFetch(apiUrl("/trust/analyze"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     });
     if (!res.ok) {
       const payload = (await res.json().catch(() => undefined)) as
-        | { error?: { code?: string; message?: string } }
-        | undefined;
+        { error?: { code?: string; message?: string } } | undefined;
       throw new TrustApiError(
         res.status,
         payload?.error?.code ?? "REQUEST_FAILED",
@@ -329,15 +369,17 @@ export function formatVaultReport(result: TrustAnalysisResult): {
     `Analysis ID: ${result.analysis_id}`,
     `Scanned At: ${result.gateway.scannedAt}`,
     `Primary Assessment: ${result.primary_threat}`,
-    `Risk Score: ${result.risk_score}/100 (calibrated range ${result.uncertainty.confidence_low}-${result.uncertainty.confidence_high}, ${result.uncertainty.level} uncertainty)`,
+    `Risk Score: ${result.risk_score}/100 (heuristic range (not a probability) ${result.uncertainty.confidence_low}-${result.uncertainty.confidence_high}, ${result.uncertainty.level} uncertainty)`,
     "",
     `Summary: ${result.summary}`,
     "",
     "Observed & Unverified Signals:",
-    ...result.evidence.slice(0, 10).map(
-      (item, idx) =>
-        `${idx + 1}. [${item.status.toUpperCase()} / ${item.severity.toUpperCase()}] ${item.title} — ${item.detail}`,
-    ),
+    ...result.evidence
+      .slice(0, 10)
+      .map(
+        (item, idx) =>
+          `${idx + 1}. [${item.status.toUpperCase()} / ${item.severity.toUpperCase()}] ${item.title} — ${item.detail}`,
+      ),
   ];
   if (result.url_signals.length > 0) {
     lines.push(
@@ -353,7 +395,8 @@ export function formatVaultReport(result: TrustAnalysisResult): {
       "",
       "UPI Payment Intents:",
       ...result.upi_signals.map(
-        (u) => `- ${u.payee_address ?? "unknown"} amount=${u.amount ?? "unset"} flags=${u.flags.join(", ")}`,
+        (u) =>
+          `- ${u.payee_address ?? "unknown"} amount=${u.amount ?? "unset"} flags=${u.flags.join(", ")}`,
       ),
     );
   }
@@ -367,7 +410,9 @@ export function formatVaultReport(result: TrustAnalysisResult): {
   lines.push(
     "",
     "Next Steps:",
-    ...result.next_steps.map((s) => `- [${s.priority.toUpperCase()}] ${s.title}`),
+    ...result.next_steps.map(
+      (s) => `- [${s.priority.toUpperCase()}] ${s.title}`,
+    ),
   );
   return {
     title: result.recommended_vault_label.slice(0, 80),

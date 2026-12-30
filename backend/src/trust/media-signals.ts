@@ -30,7 +30,6 @@ const AI_KEYWORDS = [
   "dalle",
   "firefly",
   "synthid",
-  "c2pa",
   "imagen",
   "flux",
   "comfyui",
@@ -145,15 +144,24 @@ export function extractMediaSignal(input: {
   file_name?: string | null;
 }): { signal: MediaSignal; buffer: Buffer } | null {
   const cleaned = stripDataUrl(input.base64_data);
-  if (!cleaned) return null;
+  if (
+    !cleaned ||
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+      cleaned,
+    )
+  )
+    return null;
   const buffer = Buffer.from(cleaned, "base64");
   if (buffer.length === 0 || buffer.length > MAX_MEDIA_BYTES) return null;
 
   const declared = input.mime_type?.toLowerCase().trim() || null;
   const detected = detectMimeByMagic(buffer);
-  const mimeMismatch = Boolean(
-    declared && detected && declared !== detected,
-  );
+  if (
+    !detected ||
+    !["image/jpeg", "image/png", "image/gif", "image/webp"].includes(detected)
+  )
+    return null;
+  const mimeMismatch = Boolean(declared && detected && declared !== detected);
 
   const sha256 = createHash("sha256").update(buffer).digest("hex");
   const sha3_256 = createHash("sha3-256").update(buffer).digest("hex");
@@ -168,7 +176,9 @@ export function extractMediaSignal(input: {
   // Scan the metadata head (first 128 KB) as latin1 for EXIF/XMP/PNG markers
   const headText = buffer.subarray(0, 128 * 1024).toString("latin1");
   const lowerHead = headText.toLowerCase();
-  const hasExif = lowerHead.includes("exif\0\0") || lowerHead.includes("http://ns.adobe.com/exif");
+  const hasExif =
+    lowerHead.includes("exif\0\0") ||
+    lowerHead.includes("http://ns.adobe.com/exif");
 
   const aiMarkers = AI_KEYWORDS.filter((kw) => lowerHead.includes(kw));
   const editorMarkers = EDITOR_KEYWORDS.filter((kw) => lowerHead.includes(kw));
@@ -204,8 +214,8 @@ export function extractMediaSignal(input: {
       camera_make: null,
       camera_model: null,
       software: softwareMatch?.[1]?.trim() ?? null,
-      datetime_original: uniqueTimes[0] ?? null,
-      datetime_modified: uniqueTimes.length >= 2 ? uniqueTimes[1]! : null,
+      datetime_original: null,
+      datetime_modified: null,
       has_exif: hasExif,
       ai_markers: aiMarkers,
       editor_markers: editorMarkers,

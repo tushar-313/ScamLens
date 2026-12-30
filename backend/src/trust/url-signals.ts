@@ -119,7 +119,9 @@ function rootDomain(host: string): string {
   if (parts.length <= 2) return host;
   const lastTwo = parts.slice(-2).join(".");
   if (
-    ["co.in", "co.uk", "org.in", "gov.in", "ac.in", "com.au"].includes(lastTwo) &&
+    ["co.in", "co.uk", "org.in", "gov.in", "ac.in", "com.au"].includes(
+      lastTwo,
+    ) &&
     parts.length >= 3
   ) {
     return parts.slice(-3).join(".");
@@ -165,6 +167,7 @@ async function lookupDomainAge(
       `https://rdap.org/domain/${encodeURIComponent(registrable)}`,
       {
         signal: controller.signal,
+        redirect: "error",
         headers: { Accept: "application/rdap+json, application/json" },
       },
     );
@@ -184,8 +187,7 @@ async function lookupDomainAge(
         typeof event === "object" &&
         event !== null &&
         "eventAction" in event &&
-        (event.eventAction === "registration" ||
-          event.eventAction === "last changed") &&
+        event.eventAction === "registration" &&
         "eventDate" in event &&
         typeof event.eventDate === "string",
     ) as { eventDate: string } | undefined;
@@ -193,7 +195,7 @@ async function lookupDomainAge(
       return { ageDays: null, createdAt: null, status: "unavailable" };
     }
     const createdMs = Date.parse(regEvent.eventDate);
-    if (!Number.isFinite(createdMs)) {
+    if (!Number.isFinite(createdMs) || createdMs > Date.now()) {
       return { ageDays: null, createdAt: null, status: "unavailable" };
     }
     const ageDays = Math.max(

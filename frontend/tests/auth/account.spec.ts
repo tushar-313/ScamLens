@@ -8,6 +8,10 @@ test("register, sign in immediately, and revoke the session", async ({
   const password = `disposable-${randomUUID()}-password`;
 
   await page.goto("/");
+  await page
+    .getByRole("button", { name: "PQC Vault", exact: true })
+    .first()
+    .click();
   await page.getByRole("button", { name: "Register" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
@@ -20,14 +24,26 @@ test("register, sign in immediately, and revoke the session", async ({
     .last()
     .click();
   await expect(
-    page.getByText("Account registered. Vault key setup is not available yet."),
+    page.getByText(
+      "Account registered. Complete key setup to unlock the vault.",
+    ),
   ).toBeVisible();
   await page.reload();
+  await page
+    .getByRole("button", { name: "PQC Vault", exact: true })
+    .first()
+    .click();
   await expect(
-    page.getByText("Account registered. Vault key setup is not available yet."),
+    page.getByText(
+      "Account registered. Complete key setup to unlock the vault.",
+    ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("status")).toContainText("Signed out");
   await page.reload();
+  await page
+    .getByRole("button", { name: "PQC Vault", exact: true })
+    .first()
+    .click();
   await expect(page.getByLabel("Email")).toBeVisible();
 });

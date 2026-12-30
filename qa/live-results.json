@@ -1,0 +1,99 @@
+{
+  "text_url_10_requests_ms": {
+    "min": 4.15,
+    "median": 4.755,
+    "max": 23.42
+  },
+  "media": [
+    {
+      "sample": "normal",
+      "pixels": 480000,
+      "bytes": 8230,
+      "status": 200,
+      "latency_ms": 16.63,
+      "score": 0,
+      "ela": true
+    },
+    {
+      "sample": "composited",
+      "pixels": 480000,
+      "bytes": 11253,
+      "status": 200,
+      "latency_ms": 13.55,
+      "score": 0,
+      "ela": true
+    },
+    {
+      "sample": "large",
+      "pixels": 12000000,
+      "bytes": 191653,
+      "status": 200,
+      "latency_ms": 62.44,
+      "score": 0,
+      "ela": true
+    },
+    {
+      "sample": "oversized_pixels",
+      "pixels": 20000000,
+      "bytes": 313630,
+      "status": 400,
+      "latency_ms": 9.38,
+      "score": null,
+      "ela": null
+    }
+  ],
+  "concurrent_8": [
+    {
+      "status": 200,
+      "engine": "ok",
+      "ms": 9.04
+    },
+    {
+      "status": 200,
+      "engine": "ok",
+      "ms": 7.56
+    },
+    {
+      "status": 200,
+      "engine": "ok",
+      "ms": 9.03
+    },
+    {
+      "status": 200,
+      "engine": "degraded",
+      "ms": 7.85
+    },
+    {
+      "status": 200,
+      "engine": "degraded",
+      "ms": 8.21
+    },
+    {
+      "status": 200,
+      "engine": "ok",
+      "ms": 9.27
+    },
+    {
+      "status": 200,
+      "engine": "ok",
+      "ms": 9.12
+    },
+    {
+      "status": 200,
+      "engine": "ok",
+      "ms": 5.84
+    }
+  ],
+  "resident_kib_after_media": {
+    "engine": 244528,
+    "gateway": 133312
+  },
+  "outage": {
+    "status": "PASS",
+    "ms": 12.24
+  },
+  "recovery": {
+    "status": "PASS",
+    "ms": 6.07
+  }
+}

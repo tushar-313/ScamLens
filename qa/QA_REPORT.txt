@@ -1,0 +1,296 @@
+AEGIS TRUST — consolidated QA, security and deployment report
+Audit date: 2026-12-30
+
+1. Overall assessment
+PASS WITH LIMITATIONS for a controlled local hackathon demonstration using the
+patched Python runtime and Chromium/WebKit. Production deployment: NOT VERIFIED.
+The real React -> Express -> FastAPI workflow was exercised; this verdict is not
+based only on successful builds. The application is a heuristic digital-risk
+assistant, not a validated deepfake detector or independent fact-checking service.
+
+No deployment, DNS changes, commits, pushes, Git-history changes or production-data
+changes were made. No tracked Markdown file was changed. The pre-existing
+package-lock.json modification was preserved. Cryptographic/vault implementation
+files were not changed; their existing functional/interoperability tests were run.
+
+2. Actual architecture and entry points
+- frontend/src/main.tsx -> App.tsx: landing page plus Scanner, Community Lookup,
+  PQC Vault, and Architecture views held in React state (no URL router).
+- TrustAssistant.tsx -> services/trust.ts -> POST /trust/analyze. FileReader sends
+  base64 JSON, not multipart or persistent uploads. jsQR decodes QR images locally.
+- backend/src/server.ts -> app.ts -> routes/trust.ts: strict request validation,
+  origin checks, rate limits, URL/header signals, optional RDAP, engine orchestration.
+  GET /trust/status, /trust/samples, /trust/community; POST community lookup/report.
+- ai-engine/app/main.py: GET /health, GET /samples, POST /analyze.
+  detectors.py implements weighted regex, URL, UPI, Unicode and claim heuristics.
+  forensics.py implements parsed EXIF and JPEG recompression residual analysis.
+  llm_enricher.py optionally adds commentary through Gemini/OpenAI APIs.
+- PostgreSQL migrations 001-004 support users, sessions, keysets and encrypted
+  records. Scans need no database. Community reports are an in-memory Map, not a
+  persistent or independently corroborated reputation database.
+- Auth routes /auth/register, /auth/login, /auth/session, /auth/logout; /vault
+  keyset/record APIs are active integrations. DB queries examined use parameters.
+- extension/ is a Chrome MV3 popup/context-menu client with local heuristic fallback;
+  it hardcodes local gateway/frontend addresses. It is not production-configured.
+- No pre-existing Docker, Compose, reverse-proxy or Vercel deployment configuration
+  was found. Added systemd/nginx templates and frontend/vercel.json without deploying.
+
+3. Implemented features verified
+PASS: startup, workspace navigation, real text and URL submission, JSON API contract,
+phishing/impersonation examples, five scam-archetype examples, UPI intents, benign
+baseline, Unicode highlighting after emoji, evidence/uncertainty rendering, next-step
+payloads, origin rejection, body/input limits, rate limiting and generic errors.
+PASS: JPEG/PNG/WebP/GIF processing in Python; browser PNG upload; real ELA preview;
+parsed camera EXIF and nested original timestamp; corrupt/non-image uploads rejected;
+5 MiB gateway cap, 7 MiB request cap and 16 MP decoded-image ceiling.
+PASS: QR-image decoding and actual URL submission; network error -> old briefing
+cleared -> retry success; locally verifiable proof export; account registration,
+login, persisted session and logout; backend vault ownership and persistence tests.
+PASS: engine unavailable -> explicitly incomplete briefing -> successful recovery
+following restart. No fabricated text-analysis completion flag in fallback.
+PASS WITH LIMITATIONS: community report/lookup, URL signals, ELA and claim cues.
+These work technically but cannot establish truth, authenticity, safety or intent.
+
+4. Incomplete/disconnected or unverified functionality
+- RDAP: only nonredirecting responses are accepted, registration events only.
+  Many rdap.org queries redirect, so live age coverage is limited. Live RDAP results
+  were NOT VERIFIED; deterministic tests covered events and redirect refusal.
+- URL parsing uses a small suffix/brand list, not a complete public-suffix database.
+  It does not resolve shortened destinations or inspect target page contents.
+- Optional LLM: no live credentials/provider calls used; NOT VERIFIED for quality,
+  availability or operational latency. Baseline evidence now remains visible and
+  added commentary is labeled unverified. Prompt no longer sends raw message/URLs.
+- Community entries reset on restart, remain anonymous/unverified and are capped at
+  10,000 records. Counts are not distinct people. UI discloses public labels/notes.
+- QR camera acquisition on real hardware, extension installation, full interactive
+  vault key-setup/recovery UX, and real-device Safari/Android: NOT VERIFIED.
+  Backend persistence and browser crypto tests are narrower than a full vault UX test.
+- Firefox: installed browser exits before page load with "Could not find profile
+  folder", including a retry with TMPDIR=/private/tmp. NOT VERIFIED, not an app pass.
+- Frontend samples come from the gateway's two examples; the Python samples endpoint
+  is separate. Extension heuristics are a third implementation with different scores.
+
+5. Missing compared with the qualified presentation
+NOT IMPLEMENTED: trained deepfake model; reliable synthetic-image classifier;
+video/audio manipulation detection; frame/temporal analysis; independent claim
+retrieval/fact checking; cited external factual verification; signed provenance
+validation; calibrated probabilities; persistent corroborated community reputation.
+No detector was invented to fill these gaps. Video/PDF/ZIP are unsupported uploads.
+GIF inspection uses a still frame, not temporal forgery analysis.
+
+6. Defects, severity, root causes and fixes
+No critical exploitable defect was confirmed in this scoped review; this is not a
+formal penetration-test certification or proof that none exists.
+
+HIGH — fixed/mitigated:
+- Unbounded decoded image work and synchronous processing inside the async endpoint:
+  compressed file size did not cap pixels. Added a 16 MP pre-load limit, explicit
+  decoder allowlist, bounded raw request reads, thread-pool dispatch and two analysis
+  slots. Oversized image and request rejection were exercised.
+- Old Python dependency set: 67 advisory entries in AnyIO (2), Pillow (60), Starlette
+  (5). Upgraded in a clean Python 3.11 environment, pinned the exact working set and
+  installed it into the default .venv. Retained .venv-legacy as an ignored backup.
+  One medium advisory remains, described below. Counts are advisory entries, not a
+  claim that every advisory was exploitable by this app.
+- Anonymous repetition incorrectly became "community_verified" after seven reports.
+  Removed automatic verification promotion; regression confirms ten submissions
+  still produce community_reported and zero verified count.
+- RDAP automatically followed redirects. Explicit redirect refusal closes that
+  redirect path; direct user URLs are never fetched. The tradeoff is lower RDAP
+  coverage, explicitly reported as unavailable.
+
+MEDIUM — fixed:
+- Arbitrary engine HTTP-200 JSON was forwarded as a successful briefing and could
+  crash rendering. Added complete rendered-field Zod validation; malformed results
+  become explicitly degraded. Invalid engine input errors return sanitized 400s.
+- Permissive base64 and arbitrary file bytes passed gateway extraction. Added strict
+  base64 and image-magic allowlisting; Python rejects corrupt/unsupported images.
+- Heuristic score margins were falsely described as "calibrated". Removed these
+  claims in product text, engine explanation and export. Scores remain heuristic.
+- RDAP "last changed" could be mistaken for registration and mark an old domain
+  newly created. Only registration events are accepted; future dates are rejected.
+- C2PA was treated as an AI-generator marker. Removed it from both marker lists;
+  camera provenance does not itself imply generative content.
+- Gateway byte-order timestamp guesses were mislabeled capture/modified timestamps.
+  Removed those assignments. Parsed Pillow EXIF is authoritative for named fields;
+  added nested EXIF IFD extraction after reproducing missing DateTimeOriginal.
+- "Never share your OTP or password" scored 38/100. Narrow clause-level protective
+  advice exclusion now yields zero; a subsequent malicious request remains flagged.
+- Engine outage claimed text was analyzed and showed a normal low-signal badge.
+  Fallback now marks text=false, displays Incomplete scan, and gives manual safety
+  steps. Service overload/invalid output is described as unavailable, not only offline.
+- Optional LLM replaced deterministic explanation. It now appends labeled unverified
+  commentary and receives fixed signal summaries rather than raw submitted text/URLs.
+
+LOW — fixed:
+- Python codepoint offsets misaligned browser UTF-16 highlights after emoji.
+- Invalid replacement upload could leave an older image selected; now cleared.
+- Failed rerun could leave a previous result visible; now cleared before scanning.
+- Browser requests had no deadline; now 30 seconds including response-body reading.
+- QR file reads lacked byte/pixel limits and file-read error feedback.
+- Empty optional DATABASE_URL prevented stateless startup; normalized to unset.
+- Trust response caching was not disabled; now Cache-Control: no-store.
+- Outdated account E2E test targeted Register on the landing screen and obsolete
+  account wording. Updated navigation/assertions to current UI without dropping checks.
+- Removed unused browser AI URL configuration; removed unsupported drag/drop wording.
+
+Remaining defects/risks:
+MEDIUM — Pillow GHSA-rr9w-vmjp-9cg9 has no listed fixed version. It concerns ImageMath
+integer divide/modulo on specially valued images. This app does not import/use
+ImageMath and does not allow TIFF, so the described route is not reached by current
+processing. Dependency audit nevertheless remains nonzero; do not suppress it.
+MEDIUM — community abuse/corroboration and persistence remain unsuitable as a trusted
+production reputation service; labels/counts must remain unverified.
+MEDIUM — detector accuracy is unvalidated. A deliberately composited JPEG returned
+zero manipulation score. Broad keywords and multilingual text can still cause false
+positives/negatives. No measured sensitivity, specificity or calibration exists.
+LOW — repository-wide formatting fails on ten pre-existing files, including README.md.
+Unrelated vault/crypto files and Markdown were intentionally not reformatted.
+
+7. Exact verification results and commands
+PASS: npm test --workspaces with isolated TEST_DATABASE_URL:
+  frontend 12/12; backend 32/32, no skipped tests.
+PASS: ai-engine/.venv/bin/python -m unittest discover -s tests -v (from ai-engine):
+  14/14, including four supported formats, EXIF, invalid uploads, missing forensics,
+  benign/suspicious text, protective advice, UPI and uncertainty.
+PASS: npm run test:browser -w frontend: 16/16 Chromium/WebKit functional crypto checks.
+PASS: npm run test:auth:e2e -w frontend with isolated database: 1/1.
+PASS: npm run test:trust:e2e -w frontend -- --project=chromium --project=webkit --project=mobile:
+  18/18 real three-service checks; network failure test deliberately aborts one request
+  and then retries against real services. Other successful analysis is not mocked.
+NOT VERIFIED: Firefox six cases fail during browser launch, before application code.
+PASS: npm run build, npm run lint, npm run typecheck:test -w backend.
+PASS: Python pip check, compileall, changed TypeScript/JSON Prettier check,
+  git diff --check; no tracked Markdown diff.
+FAIL: npm run format:check: ten pre-existing files remain noncompliant.
+PASS: npm audit --json: zero advisories for 470 dependency entries at audit time.
+PASS WITH LIMITATIONS: pip-audit: initial 67 entries -> final 1 medium advisory;
+  raw nonzero exit retained. Summaries: qa/python-audit-before.json / after.json.
+PASS WITH LIMITATIONS: qa/live_check.py, local real services, RDAP and LLM off.
+No unauthorized target was fetched or tested. Test URLs used reserved example names.
+
+8. Detection reliability and evidence provenance
+Evidence sources name the local inspector, not independent corroboration. URL age
+is third-party RDAP only when returned; claims remain unverified. Unsigned metadata
+can be edited and software tags do not prove deception. Missing EXIF is not scored
+as manipulation. ELA measures recompression variation, not authenticity. Generated
+normal/composited/large images all scored zero in the recorded performance check.
+This is a demonstrated detection limitation, not a successful manipulation detector.
+Tests validate expected rules and contracts on small fixtures; they are not a labeled
+accuracy study. The product must be presented as advisory decision support only.
+
+9. Security review findings
+- SSRF: no target page fetch, DNS resolution or redirect expansion exists. IP/private
+  hosts are inspected syntactically. RDAP uses a fixed HTTPS service and now rejects
+  redirects; no user-controlled DNS destination is contacted.
+- XSS: React renders submitted content as text; browser test submits HTML-like text
+  without execution/errors. ELA previews are constrained to PNG data URLs by schema.
+  Extension source was reviewed but its installed-browser behavior is NOT VERIFIED.
+- Uploads: memory-only, no filename-to-path writes, shell execution or ZIP extraction.
+  Base64/byte/body/pixel/format limits now apply. MIME mismatch is an explicit signal;
+  decoding uses actual image bytes. No malware-scanner capability is claimed.
+- Auth/data: origin checks, exact frontend CORS, HttpOnly cookies, parameterized SQL
+  and owner-scoped vault operations tested. Chrome-extension origins remain allowed
+  for unauthenticated trust routes. CORS is not authentication or abuse prevention.
+- Privacy: no provider secrets logged or embedded; trust responses no-store. Reports
+  expose indicator labels and notes. Hash indexing does not anonymize guessable IDs.
+- FastAPI is an internal, unauthenticated service. Production templates bind it to
+  loopback; public exposure would violate the intended deployment boundary.
+
+10. Performance and reliability
+Recorded local macOS ARM measurements (not VPS guarantees), qa/live-results.json:
+text+URL, ten sequential requests: median 4.755 ms, min 4.15 ms, max 23.42 ms.
+480k-pixel JPEG: 16.63 ms; composited JPEG: 13.55 ms; 12 MP JPEG: 62.44 ms.
+20 MP input: rejected 400 in 9.38 ms. Eight concurrent text requests: six full
+responses and two explicitly degraded responses due to bounded engine capacity.
+Resident memory after media: engine 244,528 KiB; gateway 133,312 KiB. These are
+snapshots, not peak memory. CPU saturation, long soak and target VPS load: NOT VERIFIED.
+Engine stop -> incomplete response 12.24 ms; restart -> full response 6.07 ms.
+RDAP remains sequential, potentially 5 x 2.5 seconds; engine deadline 12 seconds;
+frontend deadline 30 seconds. LLM deployment timeout should stay at 8 seconds.
+No uploaded temporary files or model downloads require cleanup. Memory pressure and
+large concurrent uploads need staging load tests before a public launch.
+
+11. Production readiness
+PASS: configuration/runbook prepared for Vercel frontend + Hostinger gateway/AI and
+actual PostgreSQL architecture. See deploy/DEPLOYMENT.txt for exact commands,
+variables, TLS/nginx setup, services, private ports and operator checks.
+NOT VERIFIED: Hostinger resources, Linux/Node LTS environment, certificates, DNS,
+actual Vercel build, systemd/nginx syntax on target, firewall and production database.
+Accounts require same-site HTTPS custom domains with current SameSite=Lax cookies;
+unrelated vercel.app and VPS domains are not a verified account deployment.
+Existing databases need migration review and backup before startup; migration 002
+removes historical verification-token storage. No production migration was run.
+
+12. Exact changed/added files
+See appended inventory below. package-lock.json was already modified before this
+session and was not edited by this audit. Untracked runtime .venv was upgraded to
+Python 3.11; the prior .venv-legacy directory is retained and ignored.
+
+13. Remaining manual actions
+Use the local run commands in deploy/DEPLOYMENT.txt for a demonstration. For public
+hosting, supply the actual VPS/domain details, provision the reviewed config, review
+migrations/backups, validate Linux wheels and Node LTS, confirm private service ports,
+and run staging browser/load checks. Fix Firefox installation; verify real camera and
+extension separately. Review the remaining Pillow advisory when updates arrive.
+Keep LLM disabled until live provider reliability is tested. Do not claim independent
+fact checking, calibrated confidence, synthetic-media certification or video support.
+
+14. Live hackathon verdict
+PASS WITH LIMITATIONS for Scanner text/URL/image, QR-image decoding, uncertainty,
+evidence, safe next steps, ephemeral community lookup and proof export on the tested
+local Chromium/WebKit runtime. Use the patched default Python environment, not its
+legacy backup. Explain detector limitations explicitly; a zero score is not safety.
+NOT VERIFIED for a deployed live URL or untested browsers/hardware. Not ready to claim
+production security certification, reliable deepfake detection or verified truth.
+
+External references supporting dependency/deployment decisions:
+https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9
+https://pillow.readthedocs.io/en/stable/releasenotes/
+https://nodejs.org/en/about/previous-releases
+https://vercel.com/docs/monorepos
+https://vercel.com/docs/frameworks/frontend/vite
+
+Audit file inventory:
+.gitignore
+ai-engine/app/detectors.py
+ai-engine/app/forensics.py
+ai-engine/app/llm_enricher.py
+ai-engine/app/main.py
+ai-engine/app/request_limits.py
+ai-engine/app/schemas.py
+ai-engine/requirements.lock
+ai-engine/requirements.txt
+ai-engine/tests/test_analyze.py
+backend/src/app.ts
+backend/src/config/env.ts
+backend/src/routes/trust.ts
+backend/src/trust/community-store.ts
+backend/src/trust/engine-client.ts
+backend/src/trust/media-signals.ts
+backend/src/trust/response-schema.ts
+backend/src/trust/url-signals.ts
+backend/tests/trust-security.test.ts
+deploy/DEPLOYMENT.txt
+deploy/aegis-engine.service
+deploy/aegis-gateway.service
+deploy/engine.env.example
+deploy/gateway.env.example
+deploy/nginx.conf
+frontend/.env.example
+frontend/package.json
+frontend/playwright.trust.config.ts
+frontend/src/features/landing/LandingPage.tsx
+frontend/src/features/trust/CommunityLookupPanel.tsx
+frontend/src/features/trust/QrScanner.tsx
+frontend/src/features/trust/TrustAssistant.tsx
+frontend/src/services/trust.ts
+frontend/tests/auth/account.spec.ts
+frontend/tests/trust/example-qr.png
+frontend/tests/trust/scan.spec.ts
+frontend/vercel.json
+qa/QA_REPORT.txt
+qa/live-results.json
+qa/live_check.py
+qa/python-audit-after.json
+qa/python-audit-before.json

@@ -50,28 +50,32 @@ function bandMeta(band: TrustAnalysisResult["risk_band"]): {
       return {
         label: "Critical risk",
         barClass: "bg-red-500",
-        badgeClass: "border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-300",
+        badgeClass:
+          "border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-300",
         textClass: "text-red-600 dark:text-red-400",
       };
     case "elevated":
       return {
         label: "Elevated risk",
         barClass: "bg-amber-500",
-        badgeClass: "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300",
+        badgeClass:
+          "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300",
         textClass: "text-amber-700 dark:text-amber-400",
       };
     case "guarded":
       return {
         label: "Guarded",
         barClass: "bg-aegis-gold",
-        badgeClass: "border-aegis-gold/35 bg-aegis-gold/12 text-aegis-gold-soft",
+        badgeClass:
+          "border-aegis-gold/35 bg-aegis-gold/12 text-aegis-gold-soft",
         textClass: "text-aegis-gold",
       };
     default:
       return {
         label: "Low signal",
         barClass: "bg-emerald-500",
-        badgeClass: "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+        badgeClass:
+          "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
         textClass: "text-emerald-700 dark:text-emerald-400",
       };
   }
@@ -161,7 +165,11 @@ export default function TrustAssistant({
   }, []);
 
   const hasInput = Boolean(text.trim() || url.trim() || mediaFile);
-  const meta = result ? bandMeta(result.risk_band) : null;
+  const meta = result
+    ? result.gateway.engineStatus === "degraded"
+      ? { ...bandMeta("guarded"), label: "Incomplete scan" }
+      : bandMeta(result.risk_band)
+    : null;
 
   const groupedEvidence = useMemo(() => {
     if (!result) return { observed: [], unverified: [], benign: [] };
@@ -173,7 +181,8 @@ export default function TrustAssistant({
   }, [result]);
 
   const matchedCommunity = useMemo(
-    () => (result?.community_matches ?? []).filter((m) => m.matched && m.record),
+    () =>
+      (result?.community_matches ?? []).filter((m) => m.matched && m.record),
     [result],
   );
 
@@ -191,6 +200,15 @@ export default function TrustAssistant({
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    setMediaFile(null);
+    if (
+      !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(
+        file.type,
+      )
+    ) {
+      setError("Choose a PNG, JPEG, WebP, or GIF image.");
+      return;
+    }
     if (file.size > MAX_FILE_BYTES) {
       setError("Image exceeds the 5 MB limit.");
       return;
@@ -207,6 +225,7 @@ export default function TrustAssistant({
         setError("");
       }
     };
+    reader.onerror = () => setError("Could not read the selected image.");
     reader.readAsDataURL(file);
   }
 
@@ -216,6 +235,7 @@ export default function TrustAssistant({
     source_channel?: "web" | "sms" | "qr" | "extension" | "email";
   }) {
     setBusy(true);
+    setResult(null);
     setError("");
     setReportNotice("");
     setShowEla(false);
@@ -239,7 +259,7 @@ export default function TrustAssistant({
       if (err instanceof TrustApiError) {
         setError(err.message);
       } else {
-        setError("Could not reach the Trust Gateway API on port 3001.");
+        setError("Could not reach the Trust Gateway. Please retry.");
       }
     } finally {
       setBusy(false);
@@ -306,7 +326,7 @@ export default function TrustAssistant({
           </h1>
           <p className="text-sm leading-relaxed text-aegis-secondary">
             Evaluates phishing, crypto fraud, fake stores, job/task scams, and
-            BEC with highlighted evidence, calibrated uncertainty bounds, and
+            BEC with highlighted evidence, heuristic uncertainty bounds, and
             practical next steps.
           </p>
         </div>
@@ -348,7 +368,9 @@ export default function TrustAssistant({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="scan-url" className="ui-label mb-0">
                   URL or UPI payment link{" "}
-                  <span className="font-normal text-aegis-muted">(optional)</span>
+                  <span className="font-normal text-aegis-muted">
+                    (optional)
+                  </span>
                 </label>
                 <button
                   type="button"
@@ -405,10 +427,10 @@ export default function TrustAssistant({
                     <ImageIcon width={18} height={18} />
                   </span>
                   <p className="text-sm font-medium text-aegis-text">
-                    Drop or choose an image
+                    Choose an image
                   </p>
                   <p className="text-xs text-aegis-muted">
-                    PNG, JPEG, WebP, GIF · up to 5 MB
+                    PNG, JPEG, WebP, GIF · up to 5 MB / 16 MP
                   </p>
                 </div>
               )}
@@ -448,11 +470,7 @@ export default function TrustAssistant({
 
           <div className="flex items-center gap-2.5">
             {hasInput && (
-              <button
-                type="button"
-                onClick={resetAll}
-                className="ui-btn-ghost"
-              >
+              <button type="button" onClick={resetAll} className="ui-btn-ghost">
                 Clear
               </button>
             )}
@@ -475,7 +493,7 @@ export default function TrustAssistant({
             <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
               <AlertTriangleIcon width={16} height={16} className="shrink-0" />
               <span>
-                AI engine unreachable — showing gateway URL and file-header
+                AI analysis unavailable — showing gateway URL and file-header
                 signals only.
               </span>
             </div>
@@ -483,13 +501,20 @@ export default function TrustAssistant({
 
           {matchedCommunity.length > 0 && (
             <div className="flex items-start gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-800 dark:text-red-200">
-              <ShieldAlertIcon width={18} height={18} className="mt-0.5 shrink-0" />
+              <ShieldAlertIcon
+                width={18}
+                height={18}
+                className="mt-0.5 shrink-0"
+              />
               <div className="space-y-1">
                 <p className="font-medium text-red-900 dark:text-red-100">
                   Community ledger match
                 </p>
                 {matchedCommunity.map((m) => (
-                  <p key={m.sha3Hash} className="text-xs text-red-800 dark:text-red-100/90">
+                  <p
+                    key={m.sha3Hash}
+                    className="text-xs text-red-800 dark:text-red-100/90"
+                  >
                     <code className="font-mono">
                       {m.record?.defangedIndicator}
                     </code>{" "}
@@ -543,10 +568,12 @@ export default function TrustAssistant({
                   >
                     {result.risk_score}
                   </span>
-                  <span className="tabular text-sm text-aegis-muted">/ 100</span>
+                  <span className="tabular text-sm text-aegis-muted">
+                    / 100
+                  </span>
                 </div>
                 <p className="tabular text-xs text-aegis-muted">
-                  Range {result.uncertainty.confidence_low}–
+                  Heuristic range {result.uncertainty.confidence_low}–
                   {result.uncertainty.confidence_high}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -897,7 +924,9 @@ export default function TrustAssistant({
 
           {/* Actionable next steps — clean checklist rows */}
           <section className="ui-panel p-6">
-            <h3 className="text-sm font-semibold text-aegis-text">Next steps</h3>
+            <h3 className="text-sm font-semibold text-aegis-text">
+              Next steps
+            </h3>
             <div className="mt-3 divide-y divide-aegis-border border-t border-aegis-border">
               {result.next_steps.map((step) => {
                 const checked = Boolean(checkedSteps[step.id]);

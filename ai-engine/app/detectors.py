@@ -569,6 +569,12 @@ def _analyze_text(
 
     for rule in TEXT_RULES:
         matches = list(rule.pattern.finditer(text))
+        if rule.rule_id == "credential-harvest":
+            # Narrow exclusion for explicit protective advice in the same clause.
+            matches = [m for m in matches if not re.search(
+                r"\b(?:never|do not|don't)\s+(?:share|send|disclose|give)\b[^.!?;\n]{0,70}$",
+                text[max(0, m.start() - 100):m.start()], re.IGNORECASE
+            )]
         if not matches:
             continue
         added = rule.weight + min(10.0, (len(matches) - 1) * 4.0)
@@ -1107,7 +1113,7 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
 
     limitations = [
         "AEGIS never blindly fetches untrusted URLs from the server, so post-click webpage contents are not scanned.",
-        "Archetype scores and ELA highlight risk indicators — treat them as calibrated decision support, not absolute proof.",
+        "Archetype scores and ELA highlight risk indicators — treat them as uncalibrated heuristic decision support, not absolute proof.",
     ]
 
     if primary_archetype:
@@ -1131,8 +1137,12 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
     plain_explanation = (
         f"Primary assessment: {primary_threat}. "
         f"Observed {observed_count} concrete flag(s) and {unverified_count} unverified cue(s). "
-        f"Uncertainty is {uncertainty_level} (±{margin} points), so read this as a calibrated range instead of a binary Safe/Unsafe verdict."
+        f"Uncertainty is {uncertainty_level} (±{margin} points), so read this as a heuristic range (not a probability) instead of a binary Safe/Unsafe verdict."
     )
+
+    for highlight in highlights:
+        highlight.start = len((request.text or "")[:highlight.start].encode("utf-16-le")) // 2
+        highlight.end = len((request.text or "")[:highlight.end].encode("utf-16-le")) // 2
 
     label_seed = primary_threat if primary_threat != "Low-Signal / Ambiguous Content" else "Trust Scan Report"
     return AnalyzeResponse(

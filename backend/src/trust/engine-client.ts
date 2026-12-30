@@ -1,3 +1,5 @@
+import { HttpError } from "../middleware/errors.js";
+import { engineResponseSchema } from "./response-schema.js";
 import { randomUUID } from "node:crypto";
 import type { MediaSignal } from "./media-signals.js";
 import type { UrlSignal } from "./url-signals.js";
@@ -107,11 +109,23 @@ export async function callAnalyzeEngine(
         signal: controller.signal,
       },
     );
+    if (
+      response.status === 400 ||
+      response.status === 413 ||
+      response.status === 422
+    ) {
+      throw new HttpError(
+        400,
+        "INVALID_INPUT",
+        "Input could not be analyzed. Images must be valid PNG, JPEG, WebP, or GIF up to 5 MB and 16 megapixels.",
+      );
+    }
     if (response.ok) {
-      const data = (await response.json()) as Record<string, unknown>;
+      const data = engineResponseSchema.parse(await response.json());
       return { engineStatus: "ok", result: data };
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
     // Fall through to honest gateway-only degraded briefing.
   } finally {
     clearTimeout(timer);
@@ -123,7 +137,9 @@ export async function callAnalyzeEngine(
   };
 }
 
-function buildDegradedBriefing(payload: EnginePayload): Record<string, unknown> {
+function buildDegradedBriefing(
+  payload: EnginePayload,
+): Record<string, unknown> {
   const urlFlags = payload.url_signals.flatMap((u) => u.flags);
   const mediaFlags = payload.media_signal?.metadata_flags ?? [];
   const score = Math.min(
@@ -180,10 +196,10 @@ function buildDegradedBriefing(payload: EnginePayload): Record<string, unknown> 
     primary_threat:
       evidence.length > 0
         ? "Gateway-Detected Suspicious Signals"
-        : "Incomplete Scan (AI Engine Offline)",
-    summary: `FastAPI AI engine is currently offline; showing gateway-only URL/metadata signals (${score}/100, high uncertainty).`,
+        : "Incomplete Scan (AI Analysis Unavailable)",
+    summary: `AI analysis is unavailable or returned an invalid response; showing gateway-only URL/metadata signals (${score}/100, high uncertainty).`,
     plain_language_explanation:
-      "Only the Node Trust Gateway ran URL and file-header inspection. Start the FastAPI AI engine on port 8000 for text scam highlighting, claim uncertainty scoring, and pixel-level Error Level Analysis.",
+      "Only URL syntax and file headers were inspected. Text and image authenticity remain unassessed. Do not interpret a low partial score as evidence of safety.",
     signal_breakdown: {
       text_scam_score: 0,
       url_risk_score: Math.min(100, urlFlags.length * 16),
@@ -202,10 +218,10 @@ function buildDegradedBriefing(payload: EnginePayload): Record<string, unknown> 
         "Gateway URL syntax and file-header metadata checks completed.",
       ],
       what_is_uncertain: [
-        "FastAPI AI engine was unreachable — text patterns, claim heuristics, and ELA pixel forensics did not run.",
+        "AI analysis was unavailable — text patterns, claim heuristics, and ELA pixel forensics did not run.",
       ],
       limitations: [
-        "Start ai-engine on port 8000 for full multi-signal scoring.",
+        "This incomplete scan cannot establish safety. Scores are uncalibrated heuristics, not probabilities.",
       ],
     },
     evidence,
@@ -223,33 +239,33 @@ function buildDegradedBriefing(payload: EnginePayload): Record<string, unknown> 
       high_energy_ratio: null,
       ela_assessment: null,
       ela_preview_data_url: null,
-      notes: ["AI engine offline; pixel-level ELA was skipped."],
+      notes: ["AI analysis unavailable; pixel-level ELA was skipped."],
     },
     next_steps: [
       {
         id: "start-ai",
         priority: "verify",
-        title: "Verify manually or start the FastAPI AI engine",
+        title: "Verify the request through an independent channel",
         detail:
-          "Until the AI engine is online, text scams and image edits are not fully analyzed.",
+          "Contact the organization using a known official app or saved number. Retry the scan later.",
       },
       {
         id: "preserve-vault",
         priority: "protect",
-        title: "Seal sensitive records in your PQC Vault",
+        title: "Protect credentials and pause payments",
         detail:
-          "Use the AEGIS VAULT tab to encrypt and ML-DSA-65 sign evidence client-side.",
+          "Do not share OTPs, passwords, or recovery phrases, and do not authorize unexpected payments.",
       },
     ],
     llm: {
       used: false,
       provider: null,
       model: null,
-      note: "Gateway-only degraded fallback (AI engine offline).",
+      note: "Gateway-only degraded fallback (AI analysis unavailable).",
     },
     recommended_vault_label: `Trust Scan (${score}/100)`,
     analyzed_inputs: {
-      text: Boolean(payload.text.trim()),
+      text: false,
       url: payload.url_signals.length > 0,
       media: Boolean(payload.media_signal),
     },

@@ -44,13 +44,21 @@ export function createApp(
   app.use((request, response, next) => {
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Referrer-Policy", "no-referrer");
-    if (request.path.startsWith("/auth") || request.path.startsWith("/vault"))
+    if (
+      request.path.startsWith("/auth") ||
+      request.path.startsWith("/vault") ||
+      request.path.startsWith("/trust")
+    )
       response.setHeader("Cache-Control", "no-store");
     const origin = request.get("Origin");
     const isExtensionTrustRequest =
       Boolean(origin?.startsWith("chrome-extension://")) &&
       request.path.startsWith("/trust");
-    if (origin && origin !== config.FRONTEND_ORIGIN && !isExtensionTrustRequest) {
+    if (
+      origin &&
+      origin !== config.FRONTEND_ORIGIN &&
+      !isExtensionTrustRequest
+    ) {
       sendError(response, 403, "ORIGIN_DENIED", "Origin not allowed");
       return;
     }

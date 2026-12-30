@@ -40,11 +40,22 @@ export default function QrScanner({ onDecoded }: Props) {
   function decodeFromImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (
+      file.size > 5 * 1024 * 1024 ||
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+    ) {
+      setStatus("Choose a PNG, JPEG, or WebP image under 5 MB.");
+      return;
+    }
     setStatus("Reading QR code from image…");
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
+        if (img.width * img.height > 16_000_000) {
+          setStatus("QR image exceeds the 16 megapixel limit.");
+          return;
+        }
         const canvas = document.createElement("canvas");
         canvas.width = img.width;
         canvas.height = img.height;
@@ -65,6 +76,7 @@ export default function QrScanner({ onDecoded }: Props) {
       img.onerror = () => setStatus("Could not load that image file.");
       if (typeof reader.result === "string") img.src = reader.result;
     };
+    reader.onerror = () => setStatus("Could not read the QR image.");
     reader.readAsDataURL(file);
     event.target.value = "";
   }
@@ -104,7 +116,9 @@ export default function QrScanner({ onDecoded }: Props) {
         rafRef.current = requestAnimationFrame(scanFrame);
       });
     } catch {
-      setStatus("Camera unavailable or denied. Upload a QR screenshot instead.");
+      setStatus(
+        "Camera unavailable or denied. Upload a QR screenshot instead.",
+      );
     }
   }
 
@@ -118,7 +132,9 @@ export default function QrScanner({ onDecoded }: Props) {
             className="mt-0.5 shrink-0 text-aegis-gold"
           />
           <div>
-            <p className="text-sm font-medium text-aegis-text">QR code decoder</p>
+            <p className="text-sm font-medium text-aegis-text">
+              QR code decoder
+            </p>
             <p className="text-xs text-aegis-muted">
               Decodes URLs and{" "}
               <code className="font-mono text-aegis-gold-soft">upi://pay</code>{" "}

@@ -97,7 +97,9 @@ export default function CommunityLookupPanel() {
             <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
               SHA3-256
             </code>{" "}
-            hashes. Raw private messages are never stored.
+            hashes. Reports are anonymous, unverified, and stored in memory
+            until restart. Indicator labels and report notes are public; do not
+            submit private information.
           </p>
         </div>
 
@@ -137,7 +139,10 @@ export default function CommunityLookupPanel() {
           <p className="mt-1 text-xs text-aegis-muted">
             Paste a URL, domain, or UPI handle to check existing reports.
           </p>
-          <form onSubmit={(e) => void handleLookup(e)} className="mt-4 flex gap-2.5">
+          <form
+            onSubmit={(e) => void handleLookup(e)}
+            className="mt-4 flex gap-2.5"
+          >
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -212,7 +217,10 @@ export default function CommunityLookupPanel() {
             Submit only the suspicious domain, URL, or UPI ID — omit personal
             details.
           </p>
-          <form onSubmit={(e) => void handleReport(e)} className="mt-4 space-y-3">
+          <form
+            onSubmit={(e) => void handleReport(e)}
+            className="mt-4 space-y-3"
+          >
             <div>
               <label htmlFor="report-indicator" className="ui-label">
                 Domain, URL, or UPI ID
@@ -298,7 +306,9 @@ export default function CommunityLookupPanel() {
                     <th className="px-6 py-3 font-medium">Indicator</th>
                     <th className="px-4 py-3 font-medium">Category</th>
                     <th className="px-4 py-3 font-medium">Type</th>
-                    <th className="px-4 py-3 text-right font-medium">Reports</th>
+                    <th className="px-4 py-3 text-right font-medium">
+                      Reports
+                    </th>
                     <th className="px-6 py-3 font-medium">Note</th>
                   </tr>
                 </thead>

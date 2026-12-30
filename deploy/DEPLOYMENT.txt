@@ -1,0 +1,119 @@
+AEGIS TRUST deployment runbook — 2026-12-30
+
+Prepared only. No infrastructure, production database, DNS, or deployment was changed.
+These commands are for an operator-approved NEW staging/production installation.
+Do not copy them over an existing installation without backup and migration review.
+
+1. Hosting and capacity
+Frontend: Vercel, repository Root Directory = frontend, framework Vite,
+build command npm run build, output dist. Include workspace files outside the root.
+Set VITE_API_BASE_URL=https://api.example.com BEFORE building. No AI/provider/database
+secret belongs in VITE_* variables. Use frontend/vercel.json.
+
+VPS: Linux with systemd, nginx, supported Node 24 LTS, Python 3.11+ and venv support.
+Use a fresh service account named aegis, code at /opt/aegis, config at /etc/aegis.
+The supplied service assumes Node at /usr/bin/node; verify with command -v node.
+The local QA runtime was Node 25.2.1 on macOS; Linux/Node 24 behavior requires staging tests.
+Provisionally budget 2 vCPU, 4 GiB RAM, and 10 GiB free disk plus database/backups.
+This is a small-demo starting budget, NOT a measured Hostinger capacity guarantee.
+There are no downloaded inference models, weights, GPU requirements, or model cache.
+Baseline detection uses regex rules, metadata, Pillow and NumPy. LLM APIs are optional.
+
+2. Build the reviewed source in a new release directory
+Transfer the reviewed working tree, including uncommitted fixes and requirements.lock.
+Do not transfer node_modules, .venv*, .env, test databases, or .git credentials.
+From /opt/aegis (owned by the deployment account, readable by service user aegis):
+  npm ci
+  npm run build -w backend
+  python3.11 -m venv /opt/aegis/ai-engine/.venv
+  /opt/aegis/ai-engine/.venv/bin/python -m pip install -r /opt/aegis/ai-engine/requirements.lock
+  /opt/aegis/ai-engine/.venv/bin/python -m pip check
+  cd /opt/aegis/ai-engine
+  .venv/bin/python -m unittest discover -s tests -v
+Do not use the preserved legacy Python 3.9 environment. Pillow 13 requires Python 3.11+.
+requirements.lock is the exact dependency set tested here; it is not a wheel hash lock.
+Audit the resolved Linux wheels and the OS runtime again before public launch.
+
+3. Environment and services
+After creating the aegis service account and /etc/aegis directory:
+  sudo install -m 600 -o root -g root /opt/aegis/deploy/gateway.env.example /etc/aegis/gateway.env
+  sudo install -m 600 -o root -g root /opt/aegis/deploy/engine.env.example /etc/aegis/engine.env
+Edit gateway.env: FRONTEND_ORIGIN must exactly match the HTTPS frontend origin,
+without a trailing slash. AI_ENGINE_URL stays http://127.0.0.1:8000.
+TRUST_PROXY_HOPS=1 is correct only for the supplied single nginx proxy.
+Keep ENABLE_RDAP_LOOKUP=false for predictable demos. Redirecting RDAP responses are
+intentionally refused; enabled lookups may report unavailable instead of an age.
+Keep provider keys empty. Live provider quality and availability are NOT VERIFIED.
+
+  sudo install -m 644 /opt/aegis/deploy/aegis-engine.service /etc/systemd/system/
+  sudo install -m 644 /opt/aegis/deploy/aegis-gateway.service /etc/systemd/system/
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now aegis-engine aegis-gateway
+  curl --fail http://127.0.0.1:8000/health
+  curl --fail http://127.0.0.1:3001/trust/status
+Confirm aiEngine.reachable=true and forensicsEnabled=true. A 200 gateway health response
+alone does not prove that AI or PostgreSQL is functioning. Monitor /trust/status too.
+Inspect generic service logs with journalctl -u aegis-engine -u aegis-gateway.
+Set journal retention limits. Do not add request-body or credential logging.
+Services restart on failure and have memory ceilings. Images remain in memory; no
+upload directory is needed. Community reports are ephemeral and disappear on restart.
+
+4. PostgreSQL: optional for scans, required for accounts/persistent vault
+Use the repository's PostgreSQL schema, not SQLite or a new database design.
+For a NEW empty PostgreSQL database, provision a dedicated non-superuser owner and set
+DATABASE_URL in /etc/aegis/gateway.env. Restrict PostgreSQL to loopback/private network.
+Gateway startup applies backend/migrations/001 through 004 automatically.
+WARNING: migration 002 changes account states and drops old email verification tokens.
+For EXISTING DATA: back up, restore into staging, review all four migrations, and obtain
+operator approval BEFORE starting this gateway with that production DATABASE_URL.
+No existing database was changed during QA; tests used an isolated disposable cluster.
+Configure encrypted backups, retention and restoration checks independently.
+For accounts on Vercel + VPS, use same-site HTTPS custom domains, e.g.
+app.example.com and api.example.com. The current SameSite=Lax cookie will not support
+cross-site vercel.app to unrelated VPS-domain authentication reliably. Stateless scans
+work cross-origin with the configured CORS origin. Do not loosen cookies as a quick fix.
+
+5. HTTPS / firewall — requires operator authorization
+Arrange the approved API DNS and trusted TLS certificate through your normal process.
+Replace api.example.com and certificate paths in deploy/nginx.conf.
+Install that reviewed config into the site's nginx config directory, then:
+  sudo nginx -t
+  sudo systemctl reload nginx
+Allow inbound 443 (and 80 for redirect/certificate validation) and restricted admin SSH.
+Do not expose 3001, 8000 or 5432 publicly. nginx overwrites X-Forwarded-For and enforces
+7 MiB bodies. FastAPI has no public authentication; it MUST remain private.
+Do not use the Vite development server as the production frontend.
+
+6. Staging verification before authorizing public release
+Visit the Vercel build and scan benign text, a phishing example, a JPEG/PNG, and a QR.
+Inspect evidence, uncertainty and next steps; confirm there is no calibrated-probability
+or deepfake-certification claim. Check mobile viewport, retry errors, and proof export.
+Check that invalid/corrupt/oversized uploads are rejected.
+Stop/restart only the STAGING AI service and confirm incomplete-scanning notice/recovery.
+Verify HTTPS certificates, exact CORS origin, rate limiting and private ports externally.
+Run existing database tests only with TEST_DATABASE_URL pointing to a disposable *_test DB.
+Run npm audit and pip-audit; the pinned Pillow set still reports GHSA-rr9w-vmjp-9cg9.
+That advisory concerns unused ImageMath integer division/modulo; TIFF is excluded, but
+record the exception explicitly and update when a fixed release becomes available.
+Repair the local Firefox/browser environment and rerun Firefox tests separately.
+Test camera permissions on a real HTTPS device and the extension in Chrome separately.
+No production credentials, VPS specifications, TLS, DNS, or remote runtime were available
+for verification in this session. Production readiness remains NOT VERIFIED.
+
+7. Local demonstration commands (three terminals, from repository root)
+  ai-engine/.venv/bin/python -m uvicorn app.main:app --app-dir ai-engine --host 127.0.0.1 --port 8000 --no-access-log
+  ENABLE_RDAP_LOOKUP=false npm run dev:backend
+  npm run dev:frontend
+Open http://127.0.0.1:5173. PostgreSQL is unnecessary for Scanner, QR, Community and proof.
+For repeatable automated verification:
+  npm run test:trust:e2e -w frontend -- --project=chromium --project=webkit --project=mobile
+  ai-engine/.venv/bin/python qa/live_check.py
+Do not enable provider keys for a demo without separately validating the provider.
+
+References checked during preparation:
+https://vercel.com/docs/monorepos
+https://vercel.com/docs/frameworks/frontend/vite
+https://vercel.com/docs/environment-variables
+https://nodejs.org/en/about/previous-releases
+https://pillow.readthedocs.io/en/stable/releasenotes/
+https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9

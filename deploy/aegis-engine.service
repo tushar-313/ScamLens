@@ -1,0 +1,23 @@
+[Unit]
+Description=AEGIS Trust AI Engine
+After=network.target
+
+[Service]
+Type=simple
+User=aegis
+Group=aegis
+WorkingDirectory=/opt/aegis/ai-engine
+EnvironmentFile=/etc/aegis/engine.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/aegis/ai-engine/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --timeout-keep-alive 5 --no-access-log
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target

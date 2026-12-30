@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Dict, List, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 Severity = Literal["info", "low", "medium", "high", "critical"]
 EvidenceStatus = Literal["observed", "unverified", "benign"]
@@ -77,17 +77,19 @@ class MediaSignal(BaseModel):
 
 
 class MediaPayload(BaseModel):
-    base64_data: str = Field(..., max_length=7_200_000)
+    model_config = ConfigDict(extra="forbid")
+    base64_data: str = Field(..., min_length=1, max_length=7_200_000)
     mime_type: Optional[str] = None
     file_name: Optional[str] = None
 
 
 class AnalyzeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     text: str = Field(default="", max_length=20_000)
     url: Optional[str] = Field(default=None, max_length=2_048)
     context: Optional[str] = Field(default=None, max_length=1_000)
     source_channel: Optional[Literal["web", "sms", "qr", "extension", "email"]] = None
-    url_signals: List[UrlSignal] = Field(default_factory=list)
+    url_signals: List[UrlSignal] = Field(default_factory=list, max_length=5)
     media_signal: Optional[MediaSignal] = None
     media: Optional[MediaPayload] = None
 

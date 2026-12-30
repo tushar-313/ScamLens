@@ -129,13 +129,8 @@ export class CommunityTrustStore {
     const now = new Date().toISOString();
     if (existing) {
       existing.reportCount += 1;
-      if (existing.reportCount >= 5) {
-        existing.verifiedCount += 1;
-      }
-      existing.status =
-        existing.verifiedCount >= 3
-          ? "community_verified"
-          : "community_reported";
+      // Anonymous repetition is not independent verification.
+      existing.status = "community_reported";
       existing.lastReportedAt = now;
       if (input.note?.trim()) {
         existing.note = input.note.trim().slice(0, 200);
@@ -155,6 +150,11 @@ export class CommunityTrustStore {
         "Reported indicator (pending corroboration).",
       lastReportedAt: now,
     };
+    // Bound this ephemeral demo store. Reports are not durable evidence.
+    if (this.records.size >= 10_000) {
+      const oldest = this.records.keys().next().value;
+      if (oldest) this.records.delete(oldest);
+    }
     this.records.set(sha3Hash, created);
     return created;
   }

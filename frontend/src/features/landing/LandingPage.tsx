@@ -3,14 +3,16 @@ import type { TrustStatus } from "../../services/trust";
 
 interface Props {
   status: TrustStatus | null;
-  onOpenWorkspace: (tab?: "trust" | "community" | "vault" | "architecture") => void;
+  onOpenWorkspace: (
+    tab?: "trust" | "community" | "vault" | "architecture",
+  ) => void;
 }
 
 const PILLARS = [
   {
     title: "Explainable Evidence",
     description:
-      "Replaces blunt Safe/Unsafe stamps with highlighted phrases, observed signals, unverified cues, and a calibrated uncertainty interval.",
+      "Replaces blunt Safe/Unsafe stamps with highlighted phrases, observed signals, unverified cues, and a heuristic uncertainty interval.",
     action: "Open scanner",
     tab: "trust" as const,
   },
@@ -61,7 +63,7 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
 
             <p className="mt-6 max-w-xl text-base leading-[1.65] text-aegis-secondary">
               Inspect phishing messages, crypto fraud, fake stores, job scams,
-              and BEC with inline highlights, calibrated uncertainty bounds, and
+              and BEC with inline highlights, heuristic uncertainty bounds, and
               local QR decoding — backed by client-side ML-KEM-768 and ML-DSA-65
               verification before anything leaves your browser.
             </p>

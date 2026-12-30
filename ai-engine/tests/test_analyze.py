@@ -21,6 +21,43 @@ class AnalyzeEngineTests(unittest.TestCase):
         self.assertEqual(body["status"], "ok")
         self.assertTrue(body["forensicsEnabled"])
 
+    def test_oversized_request_is_bounded(self) -> None:
+        response = self.client.post("/analyze", content=b"x" * (7 * 1024 * 1024 + 1), headers={"Content-Type": "application/json"})
+        self.assertEqual(response.status_code, 413)
+
+    def test_corrupt_image_rejected(self) -> None:
+        for raw in (b"not an image", b"%PDF-1.7", b"\x89PNG\r\n\x1a\ntruncated"):
+            resp = self.client.post("/analyze", json={"media": {"base64_data": base64.b64encode(raw).decode()}})
+            self.assertEqual(resp.status_code, 400)
+
+    def test_security_advice_does_not_become_a_credential_request(self) -> None:
+        data = self.client.post("/analyze", json={"text": "Never share your OTP or password with anyone."}).json()
+        self.assertEqual(data["risk_score"], 0)
+        malicious = self.client.post("/analyze", json={"text": "Never share your OTP. Send your password immediately."}).json()
+        self.assertGreaterEqual(malicious["risk_score"], 45)
+
+    def test_benign_message_and_uncalibrated_disclosure(self) -> None:
+        data = self.client.post("/analyze", json={"text": "Hello, lunch at noon tomorrow?"}).json()
+        self.assertEqual(data["risk_score"], 0)
+        self.assertIn("uncalibrated", " ".join(data["uncertainty"]["limitations"]))
+
+    def test_highlight_offsets_match_browser_utf16(self) -> None:
+        text = "😀 FINAL NOTICE: Share your OTP immediately."
+        data = self.client.post("/analyze", json={"text": text}).json()
+        self.assertTrue(data["highlights"])
+        encoded = text.encode("utf-16-le")
+        for h in data["highlights"]:
+            self.assertEqual(encoded[h["start"] * 2:h["end"] * 2].decode("utf-16-le"), h["excerpt"])
+
+    def test_c2pa_marker_is_not_ai_generation_evidence(self) -> None:
+        from PIL.PngImagePlugin import PngInfo
+        meta = PngInfo()
+        meta.add_text("Software", "c2pa camera provenance")
+        buf = io.BytesIO()
+        Image.new("RGB", (16, 16)).save(buf, format="PNG", pnginfo=meta)
+        data = self.client.post("/analyze", json={"media": {"base64_data": base64.b64encode(buf.getvalue()).decode()}}).json()
+        self.assertEqual(data["media_signal"]["ai_markers"], [])
+
     def test_empty_request_rejected(self) -> None:
         resp = self.client.post("/analyze", json={"text": "   "})
         self.assertEqual(resp.status_code, 400)
@@ -92,6 +129,30 @@ class AnalyzeEngineTests(unittest.TestCase):
         data = resp.json()
         self.assertIn(data["uncertainty"]["level"], ("moderate", "high"))
         self.assertTrue(any(e["status"] == "unverified" for e in data["evidence"]))
+
+    def test_supported_image_formats_and_camera_exif(self) -> None:
+        for fmt, mime in [("PNG", "image/png"), ("JPEG", "image/jpeg"), ("WEBP", "image/webp"), ("GIF", "image/gif")]:
+            buf = io.BytesIO()
+            Image.new("RGB", (32, 32), color=(30, 50, 90)).save(buf, format=fmt)
+            response = self.client.post("/analyze", json={"media": {"base64_data": base64.b64encode(buf.getvalue()).decode(), "mime_type": mime}})
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json()["media_forensics"]["ela_performed"])
+        exif = Image.Exif()
+        exif[271] = "Test Camera"
+        exif[306] = "2026:12:29 12:00:00"
+        exif[34665] = {36867: "2026:12:28 12:00:00"}
+        buf = io.BytesIO()
+        Image.new("RGB", (32, 32)).save(buf, format="JPEG", exif=exif)
+        data = self.client.post("/analyze", json={"media": {"base64_data": base64.b64encode(buf.getvalue()).decode()}}).json()
+        self.assertEqual(data["media_signal"]["camera_make"], "Test Camera")
+        self.assertEqual(data["media_signal"]["datetime_original"], "2026:12:28 12:00:00")
+
+    def test_missing_forensics_explicitly_disclosed(self) -> None:
+        from unittest.mock import patch
+        with patch("app.forensics.FORENSICS_AVAILABLE", False), patch("app.main.FORENSICS_AVAILABLE", False):
+            data = self.client.post("/analyze", json={"media": {"base64_data": "AAAA"}}).json()
+        self.assertFalse(data["media_forensics"]["analyzed"])
+        self.assertIn("could not run", " ".join(data["uncertainty"]["what_is_uncertain"]))
 
     def test_image_ela_runs_and_returns_preview(self) -> None:
         img = Image.new("RGB", (128, 128), color=(40, 80, 120))

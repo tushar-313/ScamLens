@@ -26,7 +26,6 @@ AI_EDITOR_KEYWORDS = (
     "dalle",
     "firefly",
     "synthid",
-    "c2pa",
     "imagen",
     "flux",
     "comfyui",
@@ -68,7 +67,7 @@ def _extract_pillow_exif(image: "Image.Image") -> Tuple[Optional[str], Optional[
             model = _clean_str(exif.get(272))
             software = _clean_str(exif.get(305))
             dt_mod = _clean_str(exif.get(306))
-            dt_orig = _clean_str(exif.get(36867))
+            dt_orig = _clean_str(exif.get(36867) or exif.get_ifd(34665).get(36867))
     except Exception:
         pass
 
@@ -164,11 +163,15 @@ def analyze_media(
             uncertain_notes.append("Image pixel-level Error Level Analysis could not run.")
         else:
             try:
-                raw_bytes = base64.b64decode(_strip_data_url(media_payload.base64_data), validate=False)
+                raw_bytes = base64.b64decode(_strip_data_url(media_payload.base64_data), validate=True)
                 if len(raw_bytes) > max_image_bytes:
                     forensics.notes.append("Image exceeded the 5 MB forensic inspection limit.")
                 else:
-                    image = Image.open(io.BytesIO(raw_bytes))
+                    image = Image.open(io.BytesIO(raw_bytes), formats=["JPEG", "PNG", "WEBP", "GIF"])
+                    if image.format not in {"JPEG", "PNG", "WEBP", "GIF"}:
+                        raise ValueError("Unsupported image format")
+                    if image.width * image.height > 16_000_000:
+                        raise ValueError("Image exceeds 16 megapixels")
                     image.load()
                     forensics.analyzed = True
                     forensics.format = image.format
@@ -301,7 +304,7 @@ def analyze_media(
                     status="observed",
                     severity="medium",
                     title="Image editing software tag detected",
-                    detail=f"Metadata lists editing software ({', '.join(merged.editor_markers)}). Editing does not prove deception, but it confirms post-capture modification.",
+                    detail=f"Metadata lists editing software ({', '.join(merged.editor_markers)}). Editing does not prove deception, and an unsigned tag does not prove modification or authenticity.",
                     source="EXIF / XMP Metadata",
                     excerpt=merged.software,
                     weight=20,

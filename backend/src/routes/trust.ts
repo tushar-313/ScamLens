@@ -25,7 +25,27 @@ const archetypeEnum = z.enum([
 
 const analyzeSchema = z.strictObject({
   text: z.string().max(20_000).default(""),
-  url: z.string().max(2_048).optional(),
+  url: z
+    .string()
+    .trim()
+    .max(2_048)
+    .refine((raw) => {
+      if (!raw) return true;
+      if (
+        /^[a-z][a-z0-9+.-]*:/i.test(raw) &&
+        !/^(https?:\/\/|upi:\/\/pay\?)/i.test(raw)
+      )
+        return false;
+      try {
+        const parsed = new URL(
+          /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`,
+        );
+        return Boolean(parsed.hostname) && !/\s/.test(raw);
+      } catch {
+        return false;
+      }
+    })
+    .optional(),
   context: z.string().max(1_000).optional(),
   source_channel: z.enum(["web", "sms", "qr", "extension", "email"]).optional(),
   media: z
