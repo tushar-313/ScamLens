@@ -462,18 +462,32 @@ def _fallback_parse_url(raw: str) -> UrlSignal:
         )
     if not re.match(r"^https?://", cleaned, re.IGNORECASE):
         cleaned = f"https://{cleaned}"
-    parsed = urlparse(cleaned)
+    try:
+        parsed = urlparse(cleaned)
+    except ValueError:
+        return UrlSignal(
+            original=raw.strip(),
+            defanged=_defang(raw.strip()),
+            rdap_status="not_applicable",
+            flags=["malformed_url"],
+        )
     host = (parsed.hostname or "").lower()
     parts = host.split(".") if host else []
     tld = parts[-1] if len(parts) > 1 else ""
-    sub_count = max(0, len(parts) - 2)
-    is_ip = bool(re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", host))
+    is_ip = bool(re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", host)) or (":" in host)
+    sub_count = 0 if is_ip else max(0, len(parts) - 2)
     has_puny = "xn--" in host
     has_user = "@" in (parsed.netloc or "")
     is_short = host in SHORTENERS
     susp_tld = tld in SUSPICIOUS_TLDS
     http_only = parsed.scheme.lower() == "http"
-    risky_port = parsed.port not in (None, 80, 443)
+    try:
+        port = parsed.port
+        risky_port = port not in (None, 80, 443)
+        malformed_port = False
+    except ValueError:
+        risky_port = True
+        malformed_port = True
     path_terms = [
         t for t in ("login", "signin", "verify", "kyc", "update", "secure", "account", "wallet", "claim", "otp", "password", "auth", "airdrop", "refund", "invoice", "checkout")
         if t in (parsed.path + "?" + parsed.query).lower()
@@ -509,6 +523,8 @@ def _fallback_parse_url(raw: str) -> UrlSignal:
         flags.append("credential_path_terms")
     if risky_port:
         flags.append("non_standard_port")
+    if malformed_port:
+        flags.append("malformed_port")
     return UrlSignal(
         original=raw.strip(),
         defanged=_defang(raw.strip()),
@@ -540,10 +556,12 @@ def _merge_url_signals(request: AnalyzeRequest) -> List[UrlSignal]:
         if key not in merged:
             merged[key] = _fallback_parse_url(key)
     for match in INLINE_URL_PATTERN.findall(request.text or ""):
+        if len(merged) >= 5:
+            break
         clean = match.rstrip(".,;:!?")
         if clean not in merged:
             merged[clean] = _fallback_parse_url(clean)
-    return list(merged.values())
+    return list(merged.values())[:5]
 
 
 def _analyze_text(
@@ -1122,6 +1140,8 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
         primary_threat = "Potential Media Manipulation"
     elif misinfo_score >= 15:
         primary_threat = "Unverified / Misinformation Claim"
+    elif text_score >= 18:
+        primary_threat = "Suspicious / Evasive Text Signals"
     else:
         primary_threat = "Low-Signal / Ambiguous Content"
 

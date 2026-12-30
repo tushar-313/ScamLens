@@ -1,0 +1,181 @@
+AEGIS TRUST — Final Comprehensive QA, Security & Stabilization Report
+Date: 2026-12-30
+
+1. Overall verdict
+PASS WITH LIMITATIONS for controlled local execution (React -> Express -> FastAPI) on
+Chromium, WebKit, and Mobile emulation. Production deployment: NOT VERIFIED.
+
+AEGIS TRUST works end-to-end as a heuristic digital-risk assistant returning structured
+Trust Briefings (risk band, heuristic range, evidence, uncertainty, plain-language
+explanation, and actionable next steps). It is NOT a trained deepfake detector,
+independent fact-checking service, or calibrated probabilistic model.
+
+2. Features tested
+- Complete user journey: Landing -> Scanner -> text/URL submission -> image upload ->
+  real gateway + AI engine analysis -> risk briefing -> evidence & uncertainty ->
+  safe next steps -> QR image decoding -> proof export -> community lookup/report.
+- Input validation, loading/error states, retry recovery after network failure, and
+  mobile responsive rendering.
+- All Trust Gateway routes: GET /trust/status, /trust/samples, /trust/community;
+  POST /trust/analyze, /trust/community/lookup, /trust/community/report; GET /health.
+- All AI engine routes: GET /health, GET /samples, POST /analyze.
+- Auth/vault database-backed suites: NOT VERIFIED in this run (no disposable
+  TEST_DATABASE_URL provided).
+
+3. Test scenarios and exact results
+Unit & integration suites:
+- PASS: Frontend crypto unit tests (npm test -w frontend): 12/12.
+- PASS: Python FastAPI tests (.venv/bin/python -m unittest discover -s tests -v):
+  18/18 (includes 4 new regression tests added in this pass).
+- PASS: Backend trust, security, and error tests
+  (npx tsx --test backend/tests/errors.test.ts backend/tests/trust.test.ts
+  backend/tests/trust-security.test.ts): 12/12.
+- NOT VERIFIED: Backend DB-backed tests (auth.test.ts, vault-keyset.test.ts,
+  vault-records.test.ts) — TEST_DATABASE_URL not configured in this run.
+- NOT VERIFIED: Frontend auth E2E (test:auth:e2e) — requires TEST_DATABASE_URL.
+
+Browser & E2E suites:
+- PASS: Trust E2E across Chromium, WebKit, Mobile (iPhone 13)
+  (npm run test:trust:e2e -w frontend -- --project=chromium --project=webkit --project=mobile):
+  18/18 against live React + Express + FastAPI servers.
+- PASS: Browser crypto checks across Chromium and WebKit
+  (npm run test:browser -w frontend): 16/16.
+- NOT VERIFIED: Firefox (previously documented launcher failure before page load).
+
+Scenario matrix exercised directly against ai-engine TestClient:
+- PASS: Phishing SMS (95/100 critical, Phishing & Impersonation)
+- PASS: Brand lookalike URL (94/100 critical, Phishing & Impersonation)
+- PASS: Credential theft (66/100 elevated, Phishing & Impersonation)
+- PASS: Urgent payment / BEC (62/100 elevated, Account Takeover & BEC)
+- PASS: Investment / crypto scam (62/100 elevated, Investment & Crypto Fraud)
+- PASS: Fake e-commerce (54/100 elevated, Fake E-Commerce & Marketplace)
+- PASS: Job / task scam (62/100 elevated, Job & Task Scams)
+- PASS: Legitimate message (0/100 low)
+- PASS: Protective security advice ("never share your OTP...") (0/100 low)
+- PASS: Unverified / extreme claim (36/100 guarded, Unverified / Misinformation Claim)
+- PASS: Ambiguous claim (10/100 low)
+- PASS: XSS-like HTML payload (rendered as text; no execution)
+- PASS: SSRF localhost URL (http://127.0.0.1:8000/health inspected syntactically; 40/100 guarded; no outbound fetch)
+- PASS: Prompt injection (36/100 guarded, Suspicious / Evasive Text Signals after fix)
+- PASS: Mixed-script homoglyph (48/100 elevated)
+- PASS: Zero-width Unicode evasion (18/100 low — limitation noted below)
+- PASS: UPI refund quishing (76/100 critical)
+- PASS: Valid JPEG, PNG, WebP, GIF uploads (200, ELA performed)
+- PASS: Path traversal filename (../../../etc/passwd.png safely ignored as string only)
+- PASS: Corrupt JPEG, invalid base64, PDF-as-PNG spoof, BMP, 20 MP bomb (all rejected 400)
+- PASS: Malformed JSON and extra forbidden field (rejected 422)
+
+Build, lint, typecheck, and audits:
+- PASS: npm run build (frontend tsc + Vite bundle; backend tsc).
+- PASS: npm run lint (frontend & backend ESLint).
+- PASS: npm run typecheck:test -w backend.
+- PASS: ai-engine/.venv/bin/python -m compileall -q app.
+- PASS: git diff --check.
+- PASS: npm audit --omit=dev --json (0 vulnerabilities across 470 dependency entries).
+- PASS WITH LIMITATIONS: Python audit snapshot (qa/python-audit-after.json) retains
+  1 medium Pillow advisory GHSA-rr9w-vmjp-9cg9 with no listed fixed version (ImageMath
+  path not used by AEGIS TRUST).
+- FAIL: npm run format:check — 11 pre-existing files flagged (none modified in this pass;
+  includes README.md, extension/*, vault/auth/architecture components, and
+  qa/python-audit-before.json).
+
+4. Bugs discovered
+1. [HIGH] AI engine unhandled ValueError on malformed inline URLs (invalid port such as
+   :99999 or :abc, and malformed IPv6 brackets such as http://[bad-ipv6/login), causing
+   HTTP 500 crashes in /analyze.
+2. [MEDIUM] Gateway/AI engine contract mismatch on 6+ inline URLs: gateway collectUrls
+   caps at 5 URLs and engineResponseSchema enforces url_signals.max(5), but Python's
+   _merge_url_signals extracted all inline URLs without a cap. Any message with 6+ URLs
+   caused the gateway to reject the valid engine response and silently degrade the scan
+   to "Incomplete Scan (AI Analysis Unavailable)".
+3. [LOW] Fallback URL parser in ai-engine did not flag IPv6 literals (e.g. [::1]) as
+   is_ip_literal, inconsistent with gateway url-signals.ts.
+4. [LOW] Evasion / prompt-injection-only text produced risk_score=36 (guarded) while
+   primary_threat displayed "Low-Signal / Ambiguous Content".
+
+5. Root causes and fixes
+- ai-engine/app/detectors.py:
+  1. Wrapped urlparse() and parsed.port in try/except ValueError inside
+     _fallback_parse_url(), returning safe malformed_url / malformed_port signals.
+  2. Capped merged inline URLs in _merge_url_signals() to 5 items to match both
+     AnalyzeRequest.url_signals (max_length=5) and gateway engineResponseSchema.
+  3. Updated is_ip check in _fallback_parse_url() to detect IPv6 literals (":" in host)
+     and avoid counting IP octets/colons as subdomains.
+  4. Added `elif text_score >= 18: primary_threat = "Suspicious / Evasive Text Signals"`
+     before falling back to "Low-Signal / Ambiguous Content".
+
+6. Regression tests added
+In ai-engine/tests/test_analyze.py:
+- test_malformed_inline_urls_do_not_crash
+- test_inline_urls_capped_to_gateway_contract
+- test_ipv6_literal_flagged_in_fallback_parser
+- test_evasion_only_text_sets_consistent_primary_threat
+
+7. Security findings by severity
+- CRITICAL: None confirmed in scoped review.
+- HIGH:
+  - Fixed: Unhandled ValueError crash (DoS vector) on malformed inline URLs/ports.
+- MEDIUM:
+  - Fixed: Valid 6+ URL messages silently downgraded to incomplete scans due to
+    schema cap mismatch.
+  - Open: Pillow GHSA-rr9w-vmjp-9cg9 (no fixed version published; ImageMath not used).
+  - Open: In-memory anonymous community ledger is unsuitable as a corroborated
+    production reputation service.
+  - Open: Heuristic detector accuracy is unvalidated on a labeled benchmark dataset.
+- LOW:
+  - Fixed: IPv6 literal detection mismatch in fallback URL parser.
+  - Fixed: Evasion-only primary_threat wording mismatch.
+  - Open: Repository-wide Prettier check fails on 11 pre-existing files.
+
+8. AI reliability findings
+- Heuristic checks are explicitly separated from optional LLM enrichment; LLM is off
+  by default and does not receive raw user messages/URLs.
+- Uncertainty intervals are labeled as uncalibrated heuristic ranges, not probabilities.
+- Zero-width Unicode inside keywords ("Ur\u200bgent", "O\u200bTP") triggers the evasion
+  warning (18/100 low) but splits tokens so keyword rules do not match the obfuscated
+  terms.
+- Deepfake detection, audio/video analysis, and live external fact-checking are
+  NOT IMPLEMENTED and should not be claimed in user-facing messaging.
+
+9. Performance findings
+- Python unit + regression suite (18 tests): 0.080s.
+- Backend trust/security/error suite (12 tests): 365ms.
+- Playwright Trust E2E (18 tests across 3 projects with live servers): 10.3s.
+- Playwright Browser Crypto (16 tests across 2 projects): 3.0s.
+- Frontend production build (Vite): 435ms.
+- Production VPS load/soak performance and target-hardware memory profiling: NOT VERIFIED.
+- Note: Prior qa/live-results.json measurements remain on disk and were not re-run.
+
+10. Browser compatibility
+- Chromium (Desktop Chrome): PASS (Trust E2E 6/6, Crypto 8/8).
+- WebKit (Desktop Safari): PASS (Trust E2E 6/6, Crypto 8/8).
+- Mobile (iPhone 13 emulation): PASS (Trust E2E 6/6).
+- Firefox: NOT VERIFIED.
+- Real physical mobile devices / hardware camera QR capture: NOT VERIFIED.
+
+11. Files changed
+Modified in this pass:
+- ai-engine/app/detectors.py
+- ai-engine/tests/test_analyze.py
+Added in this pass:
+- qa/FINAL_QA_REPORT.txt
+(No Markdown files, cryptographic/vault modules, or git history were modified.
+No commits or pushes were performed.)
+
+12. Remaining deployment blockers
+- Database-backed auth/vault suites need verification against an isolated PostgreSQL
+  TEST_DATABASE_URL.
+- Production infrastructure (TLS, domain alignment for SameSite=Lax cookies, private
+  loopback binding for FastAPI, reverse proxy, Linux wheels, Node LTS) is NOT VERIFIED.
+- Community lookup needs persistent storage and corroboration/anti-abuse controls
+  before production trust reliance.
+- Live RDAP coverage and optional LLM provider behavior remain NOT VERIFIED.
+
+13. Manual actions required before deployment
+1. Run backend auth/vault and auth E2E tests against a disposable PostgreSQL *_test DB.
+2. Verify Firefox in an environment with a working profile directory.
+3. Monitor Pillow for an upstream fix to GHSA-rr9w-vmjp-9cg9.
+4. Confirm FastAPI is bound strictly to loopback (127.0.0.1) behind the gateway.
+5. Keep optional LLM disabled until live provider timeout/quality checks pass.
+6. Communicate clearly to users that scores are heuristic indicators, not proof of
+   safety, truth, or deepfake detection.
