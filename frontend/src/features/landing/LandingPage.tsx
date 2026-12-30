@@ -36,9 +36,9 @@ export default function LandingPage({ onOpenWorkspace }: Props) {
     <div className="bg-aegis-bg text-aegis-text">
       {/* Split editorial hero */}
       <section className="mx-auto max-w-6xl px-5 pb-20 pt-16 md:pb-28 md:pt-24">
-        <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-14">
+        <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
           {/* Left column */}
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-6">
             <h1 className="text-[clamp(2.5rem,5.2vw,4rem)] font-bold leading-[1.06] tracking-[-0.035em] text-aegis-text">
               From a Suspicious
               <br />
@@ -95,69 +95,35 @@ export default function LandingPage({ onOpenWorkspace }: Props) {
             </div>
           </div>
 
-          {/* Right column — friendly preview card */}
-          <div className="lg:col-span-5">
-            <div className="landing-card p-6 md:p-7">
-              <div className="flex items-center justify-between gap-3 pb-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold tracking-wide text-aegis-text">
-                    SAFETY CHECK
-                  </span>
-                  <span className="rounded border border-aegis-border bg-aegis-panel-2 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-aegis-secondary">
-                    Ready
-                  </span>
-                </div>
-                <span className="text-[11px] uppercase tracking-wider text-aegis-muted">
-                  Private Mode
-                </span>
+          {/* Right column — mascot pointing to tagline */}
+          <div className="flex items-center justify-center lg:col-span-6 lg:justify-end">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <div className="relative shrink-0">
+                <img
+                  src="/guides/hero-mascot.webp"
+                  alt="Friendly ScamLens guide gesturing toward the Check before you trust tagline"
+                  width={290}
+                  height={483}
+                  className="relative z-10 h-auto w-[180px] select-none drop-shadow-[0_14px_24px_rgba(30,20,60,0.12)] sm:w-[225px] lg:w-[250px]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="mx-auto -mt-2.5 h-3 w-28 rounded-full bg-[#1e1b4b]/15 blur-md dark:bg-black/45"
+                />
               </div>
 
-              <div className="border-t border-aegis-border py-5">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-aegis-muted">
-                  What we check
-                </p>
-                <p className="mt-2 text-[15px] font-semibold leading-snug text-aegis-text">
-                  Messages, website links, QR payment codes, and screenshots —
-                  explained without jargon
-                </p>
-
-                <div className="mt-5 grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-aegis-border bg-aegis-well p-3.5">
-                    <p className="text-[11px] text-aegis-muted">
-                      Link Preview
-                    </p>
-                    <p className="mt-1 text-xs font-semibold text-aegis-text">
-                      Never opened blindly
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-aegis-border bg-aegis-well p-3.5">
-                    <p className="text-[11px] text-aegis-muted">
-                      Photo Check
-                    </p>
-                    <p className="mt-1 text-xs font-semibold text-aegis-text">
-                      Signs of editing
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-3 rounded-lg border border-aegis-border bg-aegis-well p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-aegis-text">
-                      Saved Evidence · Tamper-Protected
-                    </p>
-                    <span className="rounded border border-aegis-border bg-aegis-panel px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-aegis-muted">
-                      On-Device
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-aegis-muted">
-                    Reports stay locked on your device with a verifiable seal
+              <div className="relative z-20 -ml-1 mb-5 max-w-[175px] sm:max-w-[220px]">
+                <div className="landing-card relative rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4">
+                  <span
+                    aria-hidden="true"
+                    className="absolute -left-2 top-1/2 h-4 w-4 -translate-y-1/2 rotate-45 border-b border-l border-aegis-border bg-aegis-panel"
+                  />
+                  <p className="text-[18px] font-bold leading-[1.2] tracking-[-0.02em] text-[#2563eb] dark:text-[#60a5fa] sm:text-[23px]">
+                    Check before
+                    <br />
+                    you trust.
                   </p>
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-t border-aegis-border pt-4 text-xs text-aegis-muted">
-                <span>No account required</span>
-                <span>Browser extension available</span>
               </div>
             </div>
           </div>
