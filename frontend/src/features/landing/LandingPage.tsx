@@ -1,3 +1,4 @@
+import AddToChromeButton from "../../components/AddToChromeButton";
 import { ArrowRightIcon } from "../../components/Icons";
 import type { TrustStatus } from "../../services/trust";
 
@@ -68,7 +69,7 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
               verification before anything leaves your browser.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-4">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => onOpenWorkspace("trust")}
@@ -77,6 +78,7 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
                 Open workspace
                 <ArrowRightIcon width={15} height={15} />
               </button>
+              <AddToChromeButton className="py-2.5 text-sm" />
             </div>
 
             {/* Clean horizontal metric strip */}
