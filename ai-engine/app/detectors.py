@@ -1117,7 +1117,7 @@ def _build_next_steps(
             id="preserve-vault",
             priority="protect",
             title="Seal this report in your PQC Vault or Proof Card",
-            detail="Sign with ML-DSA-65 or encrypt inside AEGIS VAULT to preserve tamper-evident evidence for reporting.",
+            detail="Seal or lock this report inside your Private Vault to preserve tamper-evident evidence.",
         )
     )
     if band in ("critical", "elevated"):
@@ -1126,7 +1126,7 @@ def _build_next_steps(
                 id="report",
                 priority="report",
                 title="Report to the community ledger & cybercrime helpline",
-                detail="Flag the domain/UPI handle in AEGIS Community Lookup and report financial loss immediately (1930 / cybercrime.gov.in in India).",
+                detail="Flag the domain/UPI handle in ScamLens Community Lookup and report financial loss immediately (1930 / cybercrime.gov.in in India).",
             )
         )
     return steps
@@ -1245,7 +1245,7 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
         what_is_uncertain.append("Local heuristics cannot inspect live remote page contents or private sender history.")
 
     limitations = [
-        "AEGIS never blindly fetches untrusted URLs from the server, so post-click webpage contents are not scanned.",
+        "ScamLens never blindly fetches untrusted URLs from the server, so post-click webpage contents are not scanned.",
         "Archetype scores and ELA highlight risk indicators — treat them as uncalibrated heuristic decision support, not absolute proof.",
     ]
 

@@ -63,7 +63,7 @@ export default function AddToChromeButton({
                     id="chrome-ext-title"
                     className="text-base font-semibold text-aegis-text"
                   >
-                    Add Aegis Trust to Chrome
+                    Add ScamLens to Chrome
                   </h2>
                   <p className="text-xs text-aegis-muted">
                     Works in Chrome, Brave &amp; Edge (takes ~30 seconds)
@@ -140,7 +140,7 @@ export default function AddToChromeButton({
 
             <p className="rounded-lg border border-aegis-border bg-aegis-well px-3.5 py-2.5 text-xs leading-relaxed text-aegis-muted">
               Once installed, right-click any suspicious link or text on a
-              webpage and pick <strong>Inspect with AEGIS TRUST</strong>.
+              webpage and pick <strong>Inspect with ScamLens</strong>.
             </p>
           </div>
         </div>

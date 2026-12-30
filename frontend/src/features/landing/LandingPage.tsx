@@ -50,7 +50,7 @@ export default function LandingPage({ onOpenWorkspace }: Props) {
             <p className="mt-6 max-w-xl text-base leading-[1.65] text-aegis-secondary">
               Check suspicious messages, links, QR codes, and altered images —
               whether it’s impersonation, account takeover, harassment, or
-              fraud. Aegis explains what looks risky in plain English and helps
+              fraud. ScamLens explains what looks risky in plain English and helps
               you keep tamper-proof evidence.
             </p>
 
@@ -169,7 +169,7 @@ export default function LandingPage({ onOpenWorkspace }: Props) {
         <div className="mx-auto max-w-6xl px-5 py-20">
           <div className="max-w-xl">
             <h2 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
-              How Aegis helps you stay safe
+              How ScamLens helps you stay safe
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-aegis-secondary">
               Built so anyone can tell why a message looks suspicious, what to

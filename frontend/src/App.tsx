@@ -144,11 +144,8 @@ export default function App() {
             }}
             className="flex cursor-pointer items-baseline gap-2 rounded-md py-0.5 text-left"
           >
-            <span className="text-[17px] font-bold tracking-tight text-aegis-text">
-              Aegis
-            </span>
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-aegis-muted">
-              Trust
+            <span className="text-[18px] font-bold tracking-tight text-aegis-text">
+              ScamLens
             </span>
           </button>
 
@@ -261,10 +258,7 @@ export default function App() {
                 className="flex cursor-pointer items-baseline gap-2 text-left"
               >
                 <span className="text-base font-bold tracking-tight text-[#f4f4f5]">
-                  Aegis
-                </span>
-                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#e8c15a]">
-                  Trust
+                  ScamLens
                 </span>
               </button>
               <p className="max-w-sm text-sm leading-relaxed text-[#b4b4be]">
@@ -325,7 +319,7 @@ export default function App() {
             className="mt-10 flex flex-col justify-between gap-3 border-t pt-6 text-xs text-[#8a8a96] sm:flex-row sm:items-center"
             style={{ borderColor: "var(--aegis-footer-border)" }}
           >
-            <span>© 2026 Aegis Trust. All rights reserved.</span>
+            <span>© 2026 ScamLens. All rights reserved.</span>
             <span>
               Advisory risk signals only — verify high-stakes requests
               independently.

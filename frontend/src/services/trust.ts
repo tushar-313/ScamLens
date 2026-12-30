@@ -365,7 +365,7 @@ export function formatVaultReport(result: TrustAnalysisResult): {
   body: string;
 } {
   const lines = [
-    `AEGIS TRUST EVIDENCE REPORT`,
+    `SCAMLENS EVIDENCE REPORT`,
     `Analysis ID: ${result.analysis_id}`,
     `Scanned At: ${result.gateway.scannedAt}`,
     `Primary Assessment: ${result.primary_threat}`,

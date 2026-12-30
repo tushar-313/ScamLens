@@ -1,16 +1,16 @@
-# Aegis Trust
+# ScamLens
 
 **From a Suspicious Link to Verified, Tamper-Proof Report.**
 
-Aegis Trust is a local-first anti-scam co-pilot and post-quantum evidence vault. It inspects suspicious messages, URLs, QR payment codes (`upi://pay`), and screenshots — surfacing **highlighted evidence**, **calibrated uncertainty bounds**, and **actionable next steps** instead of a blunt `SAFE / UNSAFE` stamp — and lets users seal findings into client-side **NIST FIPS 203/204** encrypted records or offline-verifiable `.aegis.json` proof cards.
+ScamLens is a local-first anti-scam co-pilot and post-quantum evidence vault. It inspects suspicious messages, URLs, QR payment codes (`upi://pay`), and screenshots — surfacing **highlighted evidence**, **calibrated uncertainty bounds**, and **actionable next steps** instead of a blunt `SAFE / UNSAFE` stamp — and lets users seal findings into client-side **NIST FIPS 203/204** encrypted records or offline-verifiable `.aegis.json` proof cards.
 
-![Aegis Trust Landing Page](docs/screenshots/landing-hero.jpg)
+![ScamLens Landing Page](docs/screenshots/landing-hero.jpg)
 
 ---
 
 ## Table of Contents
 
-- [Why Aegis Trust?](#why-aegis-trust)
+- [Why ScamLens?](#why-scamlens)
 - [Visual Walkthrough](#visual-walkthrough)
 - [Top 5 Global Scam Archetypes Covered](#top-5-global-scam-archetypes-covered)
 - [System Architecture](#system-architecture)
@@ -32,16 +32,16 @@ Aegis Trust is a local-first anti-scam co-pilot and post-quantum evidence vault.
 
 ---
 
-## Why Aegis Trust?
+## Why ScamLens?
 
 Most consumer scam checkers fail in two ways:
 
 1. **Opaque binary verdicts:** Labeling a message or link simply `SAFE` or `UNSAFE` hides the underlying cues, exaggerates certainty when live evidence is missing, and fails to teach users how to verify independently.
 2. **Ephemeral, mutable outputs:** When users do encounter fraud, screenshots and copy-pasted risk summaries can be altered easily — and storing sensitive evidence on a standard server exposes plaintext data.
 
-Aegis Trust addresses both problems with a **two-part workflow**:
+ScamLens addresses both problems with a **two-part workflow**:
 
-| Principle | How Aegis Trust Implements It |
+| Principle | How ScamLens Implements It |
 | --- | --- |
 | **Explainable evidence** | Inline character-span highlights on the pasted text, URL Anatomy X-Ray breakdown, and distinct cards separating **observed signals** from **unverified cues**. |
 | **Calibrated uncertainty** | Every scan returns a point score (`0–100`) **plus** an uncertainty band (`[confidence_low, confidence_high]`) that widens honestly when inputs are sparse, RDAP is skipped, EXIF is missing, or claims are unverifiable. |
@@ -57,23 +57,23 @@ Aegis Trust addresses both problems with a **two-part workflow**:
 
 The landing page pairs a crisp split editorial hero with a live status card reflecting the real backend gateway state (`ONLINE`/`READY`, `ELA + EXIF ready`, defanged URL inspector, and active cryptographic suite).
 
-![Aegis Trust Landing Hero](docs/screenshots/landing-hero.jpg)
+![ScamLens Landing Hero](docs/screenshots/landing-hero.jpg)
 
 Below the hero, the **Foundational Pillars** section links directly into each core workspace tab, followed by a subtle neutral CTA strip and a high-contrast obsidian anchor footer.
 
-![Aegis Trust Foundational Pillars and Footer](docs/screenshots/landing-pillars.jpg)
+![ScamLens Foundational Pillars and Footer](docs/screenshots/landing-pillars.jpg)
 
 ### 2. Multi-Modal Scanner
 
 The Scanner accepts **free-form text** (SMS, email, WhatsApp, job offer, invoice, or factual claim), **URLs or `upi://pay` payment intents**, **QR code images / webcam frames** (decoded locally with `jsQR`), and **screenshots/photos** (up to 5 MB for magic-byte, metadata, and ELA forensics). Two compact optional example chips (`Phishing SMS`, `UPI QR Request`) let you test the pipeline immediately.
 
-![Aegis Trust Scanner](docs/screenshots/scanner.jpg)
+![ScamLens Scanner](docs/screenshots/scanner.jpg)
 
 ### 3. Community-Verified Trust Lookup
 
 A privacy-preserving lookup and reporting ledger backed by normalized **SHA3-256** hashes. The ledger starts completely clean with no fabricated seed counts — users look up or report domains and UPI handles directly, or flag an indicator straight from Scanner results.
 
-![Aegis Trust Community Lookup](docs/screenshots/community-lookup.jpg)
+![ScamLens Community Lookup](docs/screenshots/community-lookup.jpg)
 
 ### 4. Post-Quantum Evidence Vault & Proof Card Verifier
 
@@ -82,7 +82,7 @@ Combines three capabilities inside one tab:
 2. **Local Round-Trip Encryption Check** — runs ephemeral `ML-KEM-768` + `AES-256-GCM` + `ML-DSA-65` encapsulation, encryption, signing, verification, and decryption in memory without requiring PostgreSQL.
 3. **Persistent Encrypted Vault** — PostgreSQL-backed account access, 24-word BIP-39 recovery wrapping, and ciphertext-only signed record storage.
 
-![Aegis Trust PQC Vault](docs/screenshots/pqc-vault.jpg)
+![ScamLens PQC Vault](docs/screenshots/pqc-vault.jpg)
 
 ---
 
@@ -107,7 +107,7 @@ In addition, two cross-cutting detectors run on every text submission:
 
 ## System Architecture
 
-Aegis Trust runs as three decoupled local services plus an optional Manifest V3 browser extension companion. PostgreSQL is **optional** — scanning, QR decoding, community lookup, `.aegis.json` proof verification, and the local PQC round-trip test all run with zero database setup.
+ScamLens runs as three decoupled local services plus an optional Manifest V3 browser extension companion. PostgreSQL is **optional** — scanning, QR decoding, community lookup, `.aegis.json` proof verification, and the local PQC round-trip test all run with zero database setup.
 
 ```mermaid
 flowchart LR
@@ -270,7 +270,7 @@ Implemented in `backend/src/trust/community-store.ts`:
 
 ## Post-Quantum Evidence Vault & Proof Cards
 
-The original vault cryptography (`frontend/src/lib/crypto/` + `backend/src/vault/`) is integrated as the tamper-evident evidence layer inside Aegis Trust.
+The original vault cryptography (`frontend/src/lib/crypto/` + `backend/src/vault/`) is integrated as the tamper-evident evidence layer inside ScamLens.
 
 ### Cryptographic Envelope Flow (`v1`)
 
@@ -386,7 +386,7 @@ Located in `extension/`, the Manifest V3 companion connects directly to your loc
 
 - **Minimal permissions:** `activeTab`, `contextMenus`, `storage`, and `host_permissions` restricted to `http://127.0.0.1:3001/*`.
 - **Active-tab scan:** Click the extension icon to inspect the current webpage URL or paste message text.
-- **Context menu:** Right-click any selected text or hyperlink on any site and pick **Inspect with AEGIS TRUST**.
+- **Context menu:** Right-click any selected text or hyperlink on any site and pick **Inspect with ScamLens**.
 - **Offline fallback:** If the local backend is not running, the popup automatically falls back to lightweight local URL/phrase checks.
 
 ### Loading the Extension
@@ -647,4 +647,4 @@ TEST_DATABASE_URL=postgresql://127.0.0.1:5432/aegis_test npm run test:auth:e2e -
 
 ---
 
-© 2026 Aegis Trust. Advisory risk signals only — always verify high-stakes requests independently.
+© 2026 ScamLens. Advisory risk signals only — always verify high-stakes requests independently.

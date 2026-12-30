@@ -1,6 +1,6 @@
-# AEGIS TRUST — Chrome Extension Companion (MV3)
+# ScamLens — Chrome Extension Companion (MV3)
 
-Lightweight browser co-pilot that inspects the active tab URL or any right-clicked text/link against your local AEGIS TRUST gateway (`http://127.0.0.1:3001/trust/analyze`).
+Lightweight browser co-pilot that inspects the active tab URL or any right-clicked text/link against your local ScamLens gateway (`http://127.0.0.1:3001/trust/analyze`).
 
 ## Load in Chrome / Edge / Brave
 
@@ -11,5 +11,5 @@ Lightweight browser co-pilot that inspects the active tab URL or any right-click
 ## Usage
 
 - Click the extension icon to scan the active tab URL or paste a message.
-- Right-click any selected text or link on a webpage and choose **Inspect with AEGIS TRUST**.
+- Right-click any selected text or link on a webpage and choose **Inspect with ScamLens**.
 - If the local backend is offline, the popup falls back to lightweight offline URL/phrase checks.

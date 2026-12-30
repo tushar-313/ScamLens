@@ -16,7 +16,7 @@ from .schemas import AnalyzeRequest, AnalyzeResponse
 
 analysis_slots = asyncio.Semaphore(2)
 
-app = FastAPI(title="AEGIS TRUST AI Engine", version="0.2.0")
+app = FastAPI(title="ScamLens AI Engine", version="0.2.0")
 app.add_middleware(RequestLimitMiddleware)
 
 
