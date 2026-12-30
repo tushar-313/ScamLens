@@ -51,7 +51,9 @@ TEXT_RULES: List[PatternRule] = [
         explanation="Time pressure is designed to push you to act before verifying independently.",
         pattern=re.compile(
             r"\b(act now|urgent(?:ly)?|immediately|within \d+\s*(?:min(?:ute)?s?|hrs?|hours?)|"
-            r"last warning|final notice|account (?:will be |has been )?(?:suspended|blocked|closed|frozen|deactivated)|"
+            r"expires?\s+in\s+\d+\s*(?:min(?:ute)?s?|hrs?|hours?|days?)|"
+            r"last warning|final notice|action required|deadline today|respond asap|"
+            r"account (?:will be |has been )?(?:suspended|blocked|closed|frozen|deactivated)|"
             r"expires? today|limited time|before midnight|right away)\b",
             re.IGNORECASE,
         ),
@@ -66,7 +68,8 @@ TEXT_RULES: List[PatternRule] = [
         explanation="Legitimate banks, agencies, and apps never ask for OTPs, PINs, passwords, or recovery phrases via messages.",
         pattern=re.compile(
             r"\b(otp|one[- ]time password|pin\b|cvv|password|passcode|seed phrase|recovery phrase|"
-            r"24[- ]word|12[- ]word|private key|share (?:the |your )?code|verify your (?:account|kyc|identity|card))\b",
+            r"24[- ]word|12[- ]word|private key|share (?:the |your )?code|send (?:me |us )?(?:the |your )?code|"
+            r"enter (?:your )?(?:otp|pin|password|cvv)|verify your (?:account|kyc|identity|card))\b",
             re.IGNORECASE,
         ),
     ),
@@ -104,11 +107,13 @@ TEXT_RULES: List[PatternRule] = [
         category="phishing",
         archetype="phishing_impersonation",
         severity="medium",
-        weight=15,
+        weight=18,
         label="Off-platform / remote-access lure",
         explanation="Moving to Telegram/WhatsApp or installing remote-access apps bypasses platform fraud protections.",
         pattern=re.compile(
-            r"\b(dm me on|message (?:us |me )?on (?:whatsapp|telegram)|join (?:our |this )?telegram|"
+            r"\b(dm me on|text us on|ping (?:us|me) on|"
+            r"(?:contact|message|reach out(?: to)?|connect with|chat with)\s+(?:[a-z]+\s+){0,4}(?:on|via)\s+(?:whatsapp|telegram)|"
+            r"join (?:our |this )?(?:whatsapp|telegram)(?:\s+(?:group|channel))?|"
             r"click (?:the |this )?link below|tap here to claim|open this attachment|"
             r"install (?:anydesk|teamviewer|rustdesk|apk)|scan (?:this |the )?qr)\b",
             re.IGNORECASE,
@@ -124,8 +129,9 @@ TEXT_RULES: List[PatternRule] = [
         label="Guaranteed-return / pump lure",
         explanation="No legitimate investment, trading desk, or crypto pool can promise risk-free or doubled returns.",
         pattern=re.compile(
-            r"\b(guaranteed (?:return|profit|income|roi)|double your money|risk[- ]free (?:profit|trading|return)|"
-            r"\d{2,4}%\s*(?:daily|weekly|monthly)\s*(?:return|profit|roi)|10x|100x|"
+            r"\b((?:guaranteed|assured|fixed)\s+(?:daily\s+|weekly\s+|monthly\s+)?(?:return|profit|income|roi)s?|"
+            r"double your (?:money|investment|capital|crypto)|(?:risk[- ]free|zero[- ]risk)\s+(?:profit|trading|return|income)|"
+            r"(?:earn\s+)?\d{1,4}%\s*(?:daily|weekly|monthly)(?:\s*(?:return|profit|roi))?|10x|100x|"
             r"passive income guaranteed|insider (?:tip|signal)s?|vip trading (?:group|desk|signals?)|"
             r"copy[- ]trading profit|withdrawal (?:tax|unlock|clearance) fee)\b",
             re.IGNORECASE,
@@ -154,11 +160,12 @@ TEXT_RULES: List[PatternRule] = [
         severity="high",
         weight=24,
         label="Extreme discount / fake storefront lure",
-        explanation="Copycat shops hook buyers with unreal discounts (80–95% off) and fake countdown pressure.",
+        explanation="Copycat shops hook buyers with unreal discounts (70–99% off) and fake countdown pressure.",
         pattern=re.compile(
-            r"\b((?:7[5-9]|8\d|9\d)%\s*off|clearance sale\s*[-–]?\s*today only|iphone\s*(?:15|16|17)\s*(?:for|at)\s*(?:₹|rs\.?|\$)\s*\d{2,4}|"
-            r"only \d+ left in stock|factory direct loot|mystery box guaranteed|flash loot|"
-            r"cod (?:not available|disabled)|prepaid only|no returns? (?:or )?refunds?)\b",
+            r"\b((?:flat\s+)?(?:7\d|8\d|9\d)%\s*off|clearance sale\s*[-–]?\s*today only|"
+            r"iphone\s*(?:14|15|16|17)\s*(?:for|at)\s*(?:₹|rs\.?|\$)\s*\d{2,4}|"
+            r"only \d+ left in stock|factory direct loot|loot deal|mystery box guaranteed|flash loot|"
+            r"cod (?:not available|disabled|unavailable)|(?:only\s+)?prepaid only|no returns? (?:or )?refunds?)\b",
             re.IGNORECASE,
         ),
     ),
@@ -198,14 +205,32 @@ TEXT_RULES: List[PatternRule] = [
         category="job_scam",
         archetype="job_task_scam",
         severity="high",
-        weight=24,
+        weight=28,
         label="Easy remote-task / daily-pay bait",
         explanation="Paid-to-like videos, review apps, or rate hotels on Telegram/WhatsApp frequently escalate into deposit traps.",
         pattern=re.compile(
-            r"\b(earn\s*(?:₹|rs\.?|\$)\s*\d{1,3},?\d{3}\s*(?:per day|daily|a day|/day)|"
-            r"work from home.*no experience|like (?:youtube )?videos? (?:and|to) earn|"
-            r"rate (?:hotels|products|apps) (?:for|and) earn|google (?:maps )?review job|"
-            r"part[- ]time (?:online )?task|hr recruiter.*telegram|daily commission)\b",
+            r"(?:earn|make|get paid)\s*(?:₹|rs\.?|inr|\$|usd)?\s*\d{1,3}(?:,\d{3})*k?(?:\s*[-–—to]+\s*(?:₹|rs\.?|inr|\$|usd)?\s*\d{1,3}(?:,\d{3})*k?)?\s*(?:per day|daily|a day|/day|everyday)|"
+            r"\b(?:like|liking|subscribe|subscribing|watch|watching|rate|rating|review|reviewing)\s+(?:to\s+)?(?:youtube|instagram|google\s*maps?|hotels?|products?|apps?|videos?|channels?|reels?|posts?)(?:\s+(?:videos?|channels?|reels?|posts?|and|to)\s*(?:earn)?)?|"
+            r"\bgoogle\s*(?:maps?\s*)?review\s+job\b|"
+            r"\bpart[- ]time\s+(?:online\s+)?task\b|"
+            r"\bdaily commission\b",
+            re.IGNORECASE,
+        ),
+    ),
+    PatternRule(
+        rule_id="job-unsolicited-hiring-lure",
+        category="job_scam",
+        archetype="job_task_scam",
+        severity="high",
+        weight=22,
+        label="Unsolicited hiring / no-experience WFH lure",
+        explanation="Legitimate recruiters rarely congratulate strangers on being 'shortlisted' for high-paying, no-experience remote jobs via chat apps.",
+        pattern=re.compile(
+            r"\b(?:profile\s+(?:has been|is|was)\s+(?:shortlisted|selected)|"
+            r"shortlisted\s+for\s+(?:a|an)\s+(?:part[- ]time|online|remote|work[- ]from[- ]home)|"
+            r"no\s+(?:prior\s+)?experience\s+(?:is\s+)?(?:required|needed)|"
+            r"part[- ]time\s+work[- ]from[- ]home\s*(?:job|role|work|opportunity)?|"
+            r"hr\s+(?:manager|recruiter|team|executive)[\s\S]{0,40}(?:whatsapp|telegram))\b",
             re.IGNORECASE,
         ),
     ),

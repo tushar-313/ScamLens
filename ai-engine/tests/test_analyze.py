@@ -36,6 +36,22 @@ class AnalyzeEngineTests(unittest.TestCase):
         malicious = self.client.post("/analyze", json={"text": "Never share your OTP. Send your password immediately."}).json()
         self.assertGreaterEqual(malicious["risk_score"], 45)
 
+    def test_whatsapp_youtube_like_job_scam_is_flagged(self) -> None:
+        text = (
+            "Congratulations! 🎉\n"
+            "Your profile has been shortlisted for a part-time work-from-home job.\n"
+            "Earn ₹3,000–₹8,000 daily by liking YouTube videos. No experience required.\n"
+            "Contact our HR manager on WhatsApp to get started."
+        )
+        data = self.client.post("/analyze", json={"text": text}).json()
+        self.assertEqual(data["primary_archetype"], "job_task_scam")
+        self.assertGreaterEqual(data["risk_score"], 65)
+        self.assertIn(data["risk_band"], ("elevated", "critical"))
+        self.assertGreaterEqual(len(data["highlights"]), 3)
+        encoded = text.encode("utf-16-le")
+        for h in data["highlights"]:
+            self.assertEqual(encoded[h["start"] * 2:h["end"] * 2].decode("utf-16-le"), h["excerpt"])
+
     def test_benign_message_and_uncalibrated_disclosure(self) -> None:
         data = self.client.post("/analyze", json={"text": "Hello, lunch at noon tomorrow?"}).json()
         self.assertEqual(data["risk_score"], 0)
