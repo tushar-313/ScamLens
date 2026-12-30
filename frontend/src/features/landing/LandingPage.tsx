@@ -48,10 +48,10 @@ export default function LandingPage({ onOpenWorkspace }: Props) {
             </h1>
 
             <p className="mt-6 max-w-xl text-base leading-[1.65] text-aegis-secondary">
-              Paste a sketchy message, link, QR code, or screenshot before you
-              reply or pay. Aegis explains what looks risky in plain English,
-              guides you on what to do next, and lets you lock your reports
-              privately.
+              Check suspicious messages, links, QR codes, and altered images —
+              whether it’s impersonation, account takeover, harassment, or
+              fraud. Aegis explains what looks risky in plain English and helps
+              you keep tamper-proof evidence.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -70,10 +70,10 @@ export default function LandingPage({ onOpenWorkspace }: Props) {
             <div className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-aegis-border pt-7">
               <div>
                 <p className="tabular text-xl font-semibold tracking-tight text-aegis-text">
-                  5 Types
+                  Broad Coverage
                 </p>
                 <p className="mt-1 text-xs text-aegis-muted">
-                  Top scam patterns
+                  Scams, fakes &amp; threats
                 </p>
               </div>
               <div>

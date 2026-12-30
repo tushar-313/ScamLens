@@ -11,46 +11,54 @@ interface Props {
 }
 
 const INCIDENT_TYPES = [
-  "Money lost to a scam",
+  "Account hacked or locked out",
+  "Impersonation or fake profile",
+  "Online harassment, bullying, or cyberstalking",
+  "Blackmail, extortion, or threats",
+  "Altered photo, deepfake, or misused image",
+  "Identity theft or misused personal documents",
+  "Data leak or privacy breach",
   "Suspicious link, QR code, or message",
-  "Fake job or paid-task offer",
-  "Fake online store or order",
-  "Investment or crypto fraud",
-  "Someone hacked my account",
-  "Someone impersonated a bank or official",
-  "Other online fraud",
+  "Financial scam or unauthorized payment",
+  "Fake job, offer, or online store",
+  "Other online safety incident",
 ];
 
 const EVIDENCE_CHECKLIST = [
-  "Screenshots of the chat, SMS, or email",
-  "Payment receipt or bank transaction ID (UTR)",
-  "Suspicious website link, phone number, or UPI ID",
-  "Date and approximate time it happened",
-  "Copy of any call log or voice message",
+  "Screenshots of messages, posts, comments, or emails",
+  "Profile links, usernames, phone numbers, or email addresses involved",
+  "Date and approximate time each incident happened",
+  "Original untouched photos, videos, or files (if manipulated or misused)",
+  "Payment receipt or bank reference ID (only if money was involved)",
 ];
 
 const AFTER_STEPS = [
   {
-    title: "Tell your bank right away",
+    title: "Save evidence before blocking or deleting",
     detail:
-      "Use the official number on the back of your card or inside your banking app to freeze cards, UPI, or net banking.",
+      "Take clear screenshots showing usernames, dates, and full messages. Blocking too early can hide details you may need for a report.",
   },
   {
-    title: "Secure your accounts",
+    title: "Secure your accounts & privacy",
     detail:
-      "Change passwords for email, banking, and social apps from a clean device and turn on two-step sign-in.",
+      "Change passwords from a clean device, turn on two-step sign-in, review logged-in devices, and tighten privacy settings.",
   },
   {
-    title: "Watch out for fake “recovery agents”",
+    title: "Report on the platform and tell someone you trust",
     detail:
-      "Anyone contacting you later claiming they can recover your lost money for a fee is running another scam.",
+      "Use the app’s built-in abuse/impersonation report tools, and don’t handle threats, blackmail, or stalking alone.",
+  },
+  {
+    title: "If money or cards were exposed",
+    detail:
+      "Call your bank using the official number on your card or app right away to freeze payments, and ignore anyone charging a fee to 'recover' funds.",
   },
 ];
 
 export default function ReportCrimePage({ onSaveToVault }: Props) {
   const [incidentType, setIncidentType] = useState(INCIDENT_TYPES[0]!);
   const [when, setWhen] = useState("");
-  const [amount, setAmount] = useState("");
+  const [impact, setImpact] = useState("");
   const [sender, setSender] = useState("");
   const [referenceId, setReferenceId] = useState("");
   const [details, setDetails] = useState("");
@@ -59,14 +67,14 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
 
   function buildSummary(): string {
     const lines = [
-      "ONLINE FRAUD / SCAM REPORT SUMMARY",
+      "CYBERCRIME / ONLINE SAFETY REPORT SUMMARY",
       `Prepared: ${new Date().toLocaleString()}`,
       "",
-      `Type: ${incidentType}`,
+      `Incident type: ${incidentType}`,
       `When it happened: ${when.trim() || "Not specified"}`,
-      `Amount lost: ${amount.trim() || "None / not specified"}`,
-      `Sender / Link / UPI ID: ${sender.trim() || "Not specified"}`,
-      `Transaction / Reference ID: ${referenceId.trim() || "Not specified"}`,
+      `Impact or loss: ${impact.trim() || "Not specified"}`,
+      `Account, phone, email, or link involved: ${sender.trim() || "Not specified"}`,
+      `Case / Platform / Transaction Ref (optional): ${referenceId.trim() || "Not specified"}`,
       "",
       "What happened:",
       details.trim() || "(Add a brief description here)",
@@ -96,7 +104,7 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "fraud-report-summary.txt";
+    link.download = "cybercrime-report-summary.txt";
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -105,12 +113,12 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
     <div className="space-y-8">
       <header className="max-w-2xl space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
-          Report a scam or cybercrime
+          Report a cybercrime or online threat
         </h1>
         <p className="text-sm leading-relaxed text-aegis-secondary">
-          Get help fast, organize your details privately in your browser, and
-          take your summary straight to official authorities. Nothing on this
-          page is sent automatically.
+          Whether it involves a hacked account, impersonation, harassment,
+          altered photos, identity theft, or fraud — organize the facts
+          privately here and take them straight to official authorities.
         </p>
       </header>
 
@@ -125,13 +133,16 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
             />
             <div className="space-y-1">
               <h2 className="text-base font-semibold text-red-900 dark:text-red-100">
-                Lost money? Contact help right away.
+                Need urgent help right now?
               </h2>
               <p className="max-w-xl text-sm leading-relaxed text-red-800 dark:text-red-100/85">
-                Reporting quickly gives banks the best chance to freeze the
-                money. In India, call the National Cyber Crime Helpline at{" "}
-                <strong className="tabular">1930</strong> or file online.
-                Outside India, call your bank and your local fraud helpline.
+                If you face immediate danger, contact local emergency services
+                first. For cybercrime — including harassment, hacked accounts,
+                blackmail, misused images, or fraud — call{" "}
+                <strong className="tabular">1930</strong> (India) or report
+                online at{" "}
+                <strong>cybercrime.gov.in</strong>. Outside India, contact your
+                local cybercrime agency.
               </p>
             </div>
           </div>
@@ -161,15 +172,15 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
               Prepare your report summary
             </h2>
             <p className="mt-1 text-xs text-aegis-muted">
-              Stays strictly on your device — copy or download it when filing
-              your complaint.
+              Stays strictly on your device — nothing is submitted automatically.
+              Copy or download it when filing your official complaint.
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label htmlFor="report-type" className="ui-label">
-                What happened?
+                Type of incident
               </label>
               <select
                 id="report-type"
@@ -200,42 +211,42 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
             </div>
 
             <div>
-              <label htmlFor="report-amount" className="ui-label">
-                Amount lost{" "}
+              <label htmlFor="report-impact" className="ui-label">
+                Impact or loss{" "}
                 <span className="font-normal text-aegis-muted">(optional)</span>
               </label>
               <input
-                id="report-amount"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="e.g. ₹5,000 or None"
+                id="report-impact"
+                value={impact}
+                onChange={(e) => setImpact(e.target.value)}
+                placeholder="e.g. Locked account, fake profile, etc."
                 className="ui-input px-3 py-2"
               />
             </div>
 
             <div>
               <label htmlFor="report-sender" className="ui-label">
-                Phone, email, link, or UPI ID
+                Account, phone, email, or link
               </label>
               <input
                 id="report-sender"
                 value={sender}
                 onChange={(e) => setSender(e.target.value)}
-                placeholder="Who contacted you?"
+                placeholder="Handle, profile link, or contact"
                 className="ui-input px-3 py-2"
               />
             </div>
 
             <div>
               <label htmlFor="report-ref" className="ui-label">
-                Transaction / UTR ID{" "}
+                Reference / ticket / payment ID{" "}
                 <span className="font-normal text-aegis-muted">(optional)</span>
               </label>
               <input
                 id="report-ref"
                 value={referenceId}
                 onChange={(e) => setReferenceId(e.target.value)}
-                placeholder="From your bank or UPI app"
+                placeholder="Platform report or transaction ID"
                 className="ui-input px-3 py-2"
               />
             </div>
@@ -249,7 +260,7 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
                 rows={4}
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
-                placeholder="Example: Got a message saying my KYC expired, clicked a link, and entered an OTP…"
+                placeholder="Example: Someone created a fake profile using my photos and started messaging my contacts…"
                 className="ui-input px-3 py-2.5"
               />
             </div>
@@ -282,7 +293,7 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
               type="button"
               onClick={() =>
                 onSaveToVault({
-                  title: `Fraud report: ${incidentType}`.slice(0, 80),
+                  title: `Report: ${incidentType}`.slice(0, 80),
                   body: buildSummary(),
                 })
               }
@@ -298,7 +309,7 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
         <div className="space-y-6 lg:col-span-5">
           <section className="ui-panel p-6">
             <h2 className="text-base font-semibold text-aegis-text">
-              Keep these ready before filing
+              Evidence to keep ready
             </h2>
             <div className="mt-3 divide-y divide-aegis-border">
               {EVIDENCE_CHECKLIST.map((item, idx) => (
@@ -330,7 +341,7 @@ export default function ReportCrimePage({ onSaveToVault }: Props) {
 
           <section className="ui-panel p-6">
             <h2 className="text-base font-semibold text-aegis-text">
-              Protect yourself right now
+              Steps to protect yourself
             </h2>
             <div className="mt-3 divide-y divide-aegis-border">
               {AFTER_STEPS.map((step) => (

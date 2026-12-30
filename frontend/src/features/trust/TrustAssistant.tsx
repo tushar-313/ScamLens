@@ -52,9 +52,9 @@ function guideMeta(band: TrustAnalysisResult["risk_band"]): {
   switch (band) {
     case "critical":
       return {
-        headline: "Stop — this looks like a scam.",
+        headline: "Stop — strong warning signs found.",
         advice:
-          "Do not click any link, send money, or share an OTP, PIN, or bank details.",
+          "Do not click links, reply, or share passwords, IDs, private photos, or payment details.",
         pill: "High risk",
         image: "/guides/guide-danger.webp",
         imageAlt: "Friendly shield guide holding up a calm stop gesture",
@@ -89,9 +89,9 @@ function guideMeta(band: TrustAnalysisResult["risk_band"]): {
       };
     default:
       return {
-        headline: "No obvious scam signs found.",
+        headline: "No obvious warning signs found.",
         advice:
-          "Still take a quick moment to double-check before sending money or sharing private info.",
+          "Still take a quick moment to double-check before sharing logins, documents, or personal info.",
         pill: "Low signal",
         image: "/guides/guide-safe.webp",
         imageAlt: "Friendly shield guide giving a calm thumbs up",
