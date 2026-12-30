@@ -11,6 +11,7 @@ import {
   type CommunitySummary,
   type ScamArchetypeKey,
 } from "../../services/trust";
+import ScamTrendsSection from "./ScamTrendsSection";
 
 const ARCHETYPE_OPTIONS: ScamArchetypeKey[] = [
   "phishing_impersonation",
@@ -341,6 +342,8 @@ export default function CommunityLookupPanel() {
           )}
         </section>
       )}
+
+      <ScamTrendsSection />
     </div>
   );
 }
