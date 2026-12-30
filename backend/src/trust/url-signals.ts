@@ -166,6 +166,14 @@ const HOST_LURE_TERMS = new Set([
   "helpdesk",
   "recovery",
   "seed",
+  "aadhaar",
+  "aadhar",
+  "pan",
+  "challan",
+  "passport",
+  "electricity",
+  "update",
+  "sim",
 ]);
 
 const TRUSTED_ROOT_DOMAINS = new Set([

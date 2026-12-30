@@ -380,7 +380,8 @@ HOST_LURE_TERMS = {
     "urgent", "notice", "billing", "invoice", "payout", "payroll", "salary",
     "earn", "task", "tasks", "job", "jobs", "hiring", "loan", "loans", "tax",
     "customs", "parcel", "courier", "delivery", "police", "warrant",
-    "helpdesk", "recovery", "seed",
+    "helpdesk", "recovery", "seed", "aadhaar", "aadhar", "pan", "challan",
+    "passport", "electricity", "update", "sim",
 }
 TRUSTED_ROOT_DOMAINS = {
     "google.com", "google.co.in", "youtube.com", "apple.com", "icloud.com",

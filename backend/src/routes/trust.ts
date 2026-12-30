@@ -182,7 +182,16 @@ export function createTrustRouter(
     (request, response, next) => {
       const parsed = analyzeSchema.safeParse(request.body);
       if (!parsed.success) {
-        next(new HttpError(400, "INVALID_REQUEST", "Invalid scan payload"));
+        const badUrl = parsed.error.issues.some((i) => i.path[0] === "url");
+        next(
+          new HttpError(
+            400,
+            badUrl ? "INVALID_URL" : "INVALID_REQUEST",
+            badUrl
+              ? "Enter a valid http(s):// URL or upi://pay link without spaces."
+              : "Invalid scan payload",
+          ),
+        );
         return;
       }
       const input = parsed.data;
