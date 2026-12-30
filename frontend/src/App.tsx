@@ -23,7 +23,7 @@ export interface VaultDraft {
 const NAV_ITEMS: Array<{ id: WorkspaceTab; label: string }> = [
   { id: "trust", label: "Scanner" },
   { id: "community", label: "Community Lookup" },
-  { id: "vault", label: "PQC Vault" },
+  { id: "vault", label: "Private Vault" },
 ];
 
 type ViewTransitionDoc = Document & {
@@ -126,7 +126,6 @@ export default function App() {
   }
 
   const isLanding = view === "landing";
-  const engineOnline = Boolean(status?.aiEngine.reachable);
 
   return (
     <div className="flex min-h-screen flex-col bg-aegis-bg text-aegis-text">
@@ -178,19 +177,6 @@ export default function App() {
           )}
 
           <div className="flex items-center gap-3">
-            {!isLanding && (
-              <div className="hidden items-center gap-2 sm:flex">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    engineOnline ? "bg-emerald-500" : "bg-amber-500"
-                  }`}
-                />
-                <span className="text-xs text-aegis-muted">
-                  {engineOnline ? "Engine online" : "Engine offline"}
-                </span>
-              </div>
-            )}
-
             <button
               type="button"
               onClick={toggleTheme}
@@ -244,7 +230,6 @@ export default function App() {
                 draft={vaultDraft}
                 proofSource={proofSource}
                 onClearDraft={() => setVaultDraft(null)}
-                status={status}
               />
             )}
           </div>
@@ -278,8 +263,8 @@ export default function App() {
                 </span>
               </button>
               <p className="max-w-sm text-sm leading-relaxed text-[#b4b4be]">
-                Explainable scam, URL, QR, and media inspection backed by
-                client-side post-quantum cryptography.
+                Plain-English scam, link, QR, and photo checks with private,
+                tamper-proof saved reports.
               </p>
             </div>
 

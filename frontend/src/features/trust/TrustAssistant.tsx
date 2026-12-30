@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -23,7 +22,6 @@ import {
   formatVaultReport,
   trustApi,
   TrustApiError,
-  type DemoSample,
   type ScamArchetypeKey,
   type Severity,
   type TextHighlight,
@@ -178,7 +176,6 @@ export default function TrustAssistant({
   onSealToVault,
   onExportProof,
 }: Props) {
-  const [samples, setSamples] = useState<DemoSample[]>([]);
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
   const [showQr, setShowQr] = useState(false);
@@ -197,13 +194,6 @@ export default function TrustAssistant({
   const [showEla, setShowEla] = useState(false);
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    void trustApi
-      .samples()
-      .then(setSamples)
-      .catch(() => setSamples([]));
-  }, []);
 
   const hasInput = Boolean(text.trim() || url.trim() || mediaFile);
   const guide = result ? guideMeta(result.risk_band) : null;
@@ -236,18 +226,6 @@ export default function TrustAssistant({
       (result?.community_matches ?? []).filter((m) => m.matched && m.record),
     [result],
   );
-
-  function loadSample(sample: DemoSample) {
-    setText(sample.text);
-    setUrl(sample.url);
-    setMediaFile(null);
-    setError("");
-    setReportNotice("");
-    setResult(null);
-    setShowTechnical(false);
-    setCheckedSteps({});
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -489,44 +467,24 @@ export default function TrustAssistant({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-aegis-border pt-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {samples.length > 0 && (
-              <>
-                <span className="text-xs text-aegis-muted">Try an example:</span>
-                {samples.map((sample) => (
-                  <button
-                    key={sample.id}
-                    type="button"
-                    onClick={() => loadSample(sample)}
-                    className="cursor-pointer rounded-md border border-aegis-border bg-aegis-well px-2.5 py-1 text-xs text-aegis-secondary transition hover:border-aegis-border-strong hover:text-aegis-text"
-                  >
-                    {sample.title}
-                  </button>
-                ))}
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {hasInput && (
-              <button
-                type="button"
-                onClick={resetAll}
-                className="ui-btn-ghost"
-              >
-                Clear
-              </button>
-            )}
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-aegis-border pt-4">
+          {hasInput && (
             <button
-              type="submit"
-              disabled={!hasInput || busy}
-              className="ui-btn-primary"
+              type="button"
+              onClick={resetAll}
+              className="ui-btn-ghost"
             >
-              <ScanIcon width={15} height={15} />
-              {busy ? "Checking…" : "Run inspection"}
+              Clear
             </button>
-          </div>
+          )}
+          <button
+            type="submit"
+            disabled={!hasInput || busy}
+            className="ui-btn-primary"
+          >
+            <ScanIcon width={15} height={15} />
+            {busy ? "Checking…" : "Run inspection"}
+          </button>
         </div>
       </form>
 
@@ -923,7 +881,7 @@ export default function TrustAssistant({
                           }
                           alt={
                             showEla
-                              ? "Error Level Analysis residual preview"
+                              ? "Photo edit comparison preview"
                               : "Uploaded image"
                           }
                           className="mx-auto max-h-56 object-contain"

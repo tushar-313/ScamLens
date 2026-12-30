@@ -9,33 +9,29 @@ interface Props {
 
 const PILLARS = [
   {
-    title: "Explainable Evidence",
+    title: "Clear, Plain-English Answers",
     description:
-      "Replaces blunt Safe/Unsafe stamps with highlighted phrases, observed signals, unverified cues, and a heuristic uncertainty interval.",
+      "Instead of confusing labels, you see exactly which words look risky, why they matter, and simple steps to stay safe.",
     action: "Open scanner",
     tab: "trust" as const,
   },
   {
-    title: "Multi-Channel Coverage",
+    title: "All-in-One Scam Protection",
     description:
-      "Covers phishing, crypto fraud, fake stores, job/task scams, and BEC across text, URL anatomy, local QR/UPI decoding, screenshots, and a Chrome extension.",
+      "Check suspicious SMS, emails, links, QR payment codes, and screenshots — plus spot the most common lures in our Watch List.",
     action: "Check community lookup",
     tab: "community" as const,
   },
   {
-    title: "Post-Quantum Proof",
+    title: "Tamper-Proof Reports",
     description:
-      "Encrypts and signs flagged reports in the browser with ML-KEM-768, AES-256-GCM, and ML-DSA-65 so integrity can be verified offline.",
-    action: "Open PQC vault",
+      "Save or share any report with a built-in digital seal so anyone can confirm it was never changed or faked later.",
+    action: "Open private vault",
     tab: "vault" as const,
   },
 ];
 
-export default function LandingPage({ status, onOpenWorkspace }: Props) {
-  const engineOnline = Boolean(status?.aiEngine.reachable);
-  const elaReady = Boolean(status?.aiEngine.forensicsEnabled);
-  const dbConnected = Boolean(status?.databaseConnected);
-
+export default function LandingPage({ onOpenWorkspace }: Props) {
   return (
     <div className="bg-aegis-bg text-aegis-text">
       {/* Split editorial hero */}
@@ -43,13 +39,9 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-14">
           {/* Left column */}
           <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-aegis-border bg-aegis-panel-2 px-3.5 py-1.5 text-xs font-medium text-aegis-secondary">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  engineOnline ? "bg-emerald-500" : "bg-aegis-muted"
-                }`}
-              />
-              <span>Anti-Scam Co-Pilot · Post-Quantum Evidence Vault</span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-aegis-border bg-aegis-panel px-3.5 py-1.5 text-xs font-medium text-aegis-secondary">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span>Scam Checker · QR Safety · Private Evidence Vault</span>
             </div>
 
             <h1 className="mt-7 text-[clamp(2.5rem,5.2vw,4rem)] font-bold leading-[1.06] tracking-[-0.035em] text-aegis-text">
@@ -61,10 +53,10 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
             </h1>
 
             <p className="mt-6 max-w-xl text-base leading-[1.65] text-aegis-secondary">
-              Inspect phishing messages, crypto fraud, fake stores, job scams,
-              and BEC with inline highlights, heuristic uncertainty bounds, and
-              local QR decoding — backed by client-side ML-KEM-768 and ML-DSA-65
-              verification before anything leaves your browser.
+              Paste a sketchy message, link, QR code, or screenshot before you
+              reply or pay. Aegis explains what looks risky in plain English,
+              guides you on what to do next, and lets you lock your reports
+              privately.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -86,69 +78,69 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
                   5 Types
                 </p>
                 <p className="mt-1 text-xs text-aegis-muted">
-                  Global scam patterns
+                  Top scam patterns
                 </p>
               </div>
               <div>
                 <p className="tabular text-xl font-semibold tracking-tight text-aegis-text">
-                  FIPS 203/204
+                  Private
                 </p>
                 <p className="mt-1 text-xs text-aegis-muted">
-                  Client-side PQC crypto
+                  Locked on your device
                 </p>
               </div>
               <div>
                 <p className="tabular text-xl font-semibold tracking-tight text-aegis-text">
-                  Local-first
+                  Safe
                 </p>
                 <p className="mt-1 text-xs text-aegis-muted">
-                  Zero blind URL fetches
+                  Links never auto-open
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Right column — live system status card */}
+          {/* Right column — friendly preview card */}
           <div className="lg:col-span-5">
             <div className="landing-card p-6 md:p-7">
               <div className="flex items-center justify-between gap-3 pb-4">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] font-semibold tracking-wider text-aegis-text">
-                    GATEWAY
+                  <span className="text-xs font-semibold tracking-wide text-aegis-text">
+                    SAFETY CHECK
                   </span>
-                  <span className="rounded border border-aegis-border bg-aegis-panel-2 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-aegis-secondary">
-                    {engineOnline ? "ONLINE" : "READY"}
+                  <span className="rounded border border-aegis-border bg-aegis-panel-2 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-aegis-secondary">
+                    Ready
                   </span>
                 </div>
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-aegis-muted">
-                  Defensive Mode
+                <span className="text-[11px] uppercase tracking-wider text-aegis-muted">
+                  Private Mode
                 </span>
               </div>
 
               <div className="border-t border-aegis-border py-5">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-aegis-muted">
-                  Active Pipeline
+                <p className="text-[11px] font-medium uppercase tracking-wider text-aegis-muted">
+                  What we check
                 </p>
                 <p className="mt-2 text-[15px] font-semibold leading-snug text-aegis-text">
-                  Explainable scam, URL anatomy, QR/UPI &amp; image inspection
-                  with offline cryptographic verification
+                  Messages, website links, QR payment codes, and screenshots —
+                  explained without jargon
                 </p>
 
                 <div className="mt-5 grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-aegis-border bg-aegis-well p-3.5">
                     <p className="text-[11px] text-aegis-muted">
-                      URL Inspector
+                      Link Preview
                     </p>
-                    <p className="mt-1 font-mono text-xs font-semibold text-aegis-text">
-                      Defanged (no egress)
+                    <p className="mt-1 text-xs font-semibold text-aegis-text">
+                      Never opened blindly
                     </p>
                   </div>
                   <div className="rounded-lg border border-aegis-border bg-aegis-well p-3.5">
                     <p className="text-[11px] text-aegis-muted">
-                      Media Forensics
+                      Photo Check
                     </p>
-                    <p className="mt-1 font-mono text-xs font-semibold text-aegis-text">
-                      {elaReady ? "ELA + EXIF ready" : "Header + EXIF ready"}
+                    <p className="mt-1 text-xs font-semibold text-aegis-text">
+                      Signs of editing
                     </p>
                   </div>
                 </div>
@@ -156,24 +148,21 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
                 <div className="mt-3 rounded-lg border border-aegis-border bg-aegis-well p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-aegis-text">
-                      Vault · Signed Proof Envelope
+                      Saved Evidence · Tamper-Protected
                     </p>
-                    <span className="rounded border border-aegis-border bg-aegis-panel px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-aegis-muted">
-                      Client-Side
+                    <span className="rounded border border-aegis-border bg-aegis-panel px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-aegis-muted">
+                      On-Device
                     </span>
                   </div>
-                  <p className="mt-1.5 font-mono text-[11px] text-aegis-muted">
-                    ml_kem768 + aes_256_gcm + sha3_256 + ml_dsa65
+                  <p className="mt-1.5 text-xs text-aegis-muted">
+                    Reports stay locked on your device with a verifiable seal
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 border-t border-aegis-border pt-4 font-mono text-[11px] text-aegis-muted">
-                <span>
-                  Storage:{" "}
-                  {dbConnected ? "PostgreSQL ciphertext" : "Stateless + local"}
-                </span>
-                <span>Extension: MV3</span>
+              <div className="flex items-center justify-between gap-3 border-t border-aegis-border pt-4 text-xs text-aegis-muted">
+                <span>No account required</span>
+                <span>Browser extension available</span>
               </div>
             </div>
           </div>
@@ -185,11 +174,11 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
         <div className="mx-auto max-w-6xl px-5 py-20">
           <div className="max-w-xl">
             <h2 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
-              Foundational pillars
+              How Aegis helps you stay safe
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-aegis-secondary">
-              Built so users see why content was flagged, what remains
-              uncertain, and how to preserve tamper-evident proof.
+              Built so anyone can tell why a message looks suspicious, what to
+              avoid, and how to keep proof.
             </p>
           </div>
 
@@ -205,7 +194,7 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
                 <button
                   type="button"
                   onClick={() => onOpenWorkspace(pillar.tab)}
-                  className="inline-flex w-fit items-center gap-1.5 pt-2 text-sm font-medium text-aegis-text transition hover:text-aegis-gold"
+                  className="inline-flex w-fit cursor-pointer items-center gap-1.5 pt-2 text-sm font-medium text-aegis-text transition hover:text-aegis-gold"
                 >
                   {pillar.action}
                   <ArrowRightIcon width={14} height={14} />
@@ -221,10 +210,10 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-5 py-16 md:flex-row md:items-center">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-aegis-text">
-              Ready to inspect suspicious content?
+              Ready to check a suspicious message?
             </h2>
             <p className="mt-1 text-sm text-aegis-secondary">
-              Run local scans immediately — no account or database required.
+              Run checks right away — no sign-up required.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

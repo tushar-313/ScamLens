@@ -20,7 +20,7 @@ function errorMessage(error: unknown): string {
     if (error.code === "INVALID_REQUEST")
       return "Check the email and password fields.";
     if (error.code === "DATABASE_UNAVAILABLE")
-      return "PostgreSQL is not connected. The offline proof verifier and local sandbox remain available.";
+      return "Account storage is not connected right now. The proof checker and local lock test still work.";
   }
   return "The request could not be completed. Try again later.";
 }

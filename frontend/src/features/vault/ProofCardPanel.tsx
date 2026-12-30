@@ -95,8 +95,7 @@ function verifyProofJson(rawJson: string): {
     if (computedHash !== parsed.sha3_256) {
       return {
         valid: false,
-        reason:
-          "SHA3-256 digest mismatch — report content was modified after signing.",
+        reason: "Report content was changed after it was sealed.",
       };
     }
     const ok = ml_dsa65.verify(
@@ -107,12 +106,11 @@ function verifyProofJson(rawJson: string): {
     return ok
       ? {
           valid: true,
-          reason:
-            "SHA3-256 digest and ML-DSA-65 signature verified offline.",
+          reason: "Report seal verified offline — nothing was modified.",
         }
       : {
           valid: false,
-          reason: "Invalid ML-DSA-65 signature — proof cannot be trusted.",
+          reason: "Invalid digital seal — this report cannot be trusted.",
         };
   } catch {
     return { valid: false, reason: "Invalid JSON or malformed proof envelope." };
@@ -209,13 +207,12 @@ export default function ProofCardPanel({ proofSource }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl space-y-1">
           <h2 className="text-base font-semibold text-aegis-text">
-            Signed proof card verifier
+            Tamper-proof report checker
           </h2>
           <p className="text-xs leading-relaxed text-aegis-secondary">
-            Export an inspection as a SHA3-256 hashed, ML-DSA-65 signed{" "}
+            Save any scan as a sealed{" "}
             <code className="font-mono text-aegis-gold-soft">.aegis.json</code>{" "}
-            bundle and verify it offline. Changing even one digit breaks the
-            signature.
+            file and verify it offline. Changing even one digit breaks the seal.
           </p>
         </div>
 

@@ -103,10 +103,12 @@ export default function UrlAnatomyXRay({ signal }: Props) {
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-aegis-muted">
         <span className="truncate font-mono text-[11px]">{signal.defanged}</span>
         <span className="tabular">
-          RDAP age:{" "}
+          Domain age:{" "}
           {signal.domain_age_days !== null
             ? `${signal.domain_age_days} days`
-            : signal.rdap_status}
+            : signal.rdap_status === "not_applicable"
+              ? "local / example"
+              : "not checked"}
         </span>
       </div>
 
