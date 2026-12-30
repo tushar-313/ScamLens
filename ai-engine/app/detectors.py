@@ -553,15 +553,16 @@ def _fallback_parse_url(raw: str) -> UrlSignal:
         if t in (parsed.path + "?" + parsed.query).lower()
     ]
     lookalike = None
-    for brand in BRAND_KEYWORDS:
-        if brand in host and not (
-            host == f"{brand}.com"
-            or host.endswith(f".{brand}.com")
-            or host.endswith(f".{brand}.co.in")
-            or host.endswith(f".{brand}.in")
-        ):
-            lookalike = brand
-            break
+    if not is_trusted:
+        for brand in BRAND_KEYWORDS:
+            if brand in host and not (
+                host == f"{brand}.com"
+                or host.endswith(f".{brand}.com")
+                or host.endswith(f".{brand}.co.in")
+                or host.endswith(f".{brand}.in")
+            ):
+                lookalike = brand
+                break
     flags: List[str] = []
     if is_ip:
         flags.append("ip_literal_host")
