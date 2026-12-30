@@ -628,11 +628,17 @@ def _analyze_text(
 
     for rule in TEXT_RULES:
         matches = list(rule.pattern.finditer(text))
-        if rule.rule_id in ("credential-harvest", "prize-lottery-lure"):
+        if rule.rule_id == "credential-harvest":
             # Narrow exclusion for explicit protective advice in the same clause.
             matches = [m for m in matches if not re.search(
                 r"\b(?:never|do not|don't)\s+(?:share|send|disclose|give)\b[^.!?;\n]{0,70}$",
                 text[max(0, m.start() - 100):m.start()], re.IGNORECASE
+            )]
+        elif rule.rule_id == "prize-lottery-lure":
+            # Ignore negated protective warnings like "Never share your bank details".
+            matches = [m for m in matches if not re.search(
+                r"\b(?:never|do not|don't)\s+(?:share|send|disclose|give|provide)\b[^.!?;\n]{0,20}$",
+                text[max(0, m.start() - 40):m.start() + 6], re.IGNORECASE
             )]
         if not matches:
             continue
