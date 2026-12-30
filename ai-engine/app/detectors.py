@@ -278,6 +278,22 @@ TEXT_RULES: List[PatternRule] = [
             re.IGNORECASE,
         ),
     ),
+    PatternRule(
+        rule_id="prize-lottery-lure",
+        category="financial",
+        archetype="phishing_impersonation",
+        severity="high",
+        weight=30,
+        label="Unsolicited prize / lucky-draw lure",
+        explanation="Unexpected lottery, lucky-draw, or prize wins asking to 'claim' via chat or share bank/personal details are common advance-fee and identity-theft scams.",
+        pattern=re.compile(
+            r"\b(?:lucky\s*draw|bumper\s*prize|mega\s*prize|lottery\s*(?:winner|won|prize)|"
+            r"(?:you(?:'ve|\s+have)?|your\s+(?:mobile|phone|number|email|account))\s+(?:has\s+)?(?:won|been\s+selected\s+for)\s+(?:a\s+|an\s+|the\s+)?(?:₹|rs\.?|inr|\$|usd)?\s*\d|"
+            r"claim\s+(?:your\s+)?(?:prize|reward|winnings?|lottery|jackpot)|"
+            r"(?:send|share|provide)\s+(?:your\s+)?(?:[\w\s,]{0,30})?(?:bank\s+details|account\s+number|ifsc|aadhaar|pan\s*card|ssn))\b",
+            re.IGNORECASE,
+        ),
+    ),
     # --- Prompt injection / jailbreak trap catcher ---
     PatternRule(
         rule_id="evasion-prompt-injection",
@@ -612,7 +628,7 @@ def _analyze_text(
 
     for rule in TEXT_RULES:
         matches = list(rule.pattern.finditer(text))
-        if rule.rule_id == "credential-harvest":
+        if rule.rule_id in ("credential-harvest", "prize-lottery-lure"):
             # Narrow exclusion for explicit protective advice in the same clause.
             matches = [m for m in matches if not re.search(
                 r"\b(?:never|do not|don't)\s+(?:share|send|disclose|give)\b[^.!?;\n]{0,70}$",
