@@ -144,7 +144,7 @@ export default function App() {
             }}
             className="flex cursor-pointer items-baseline gap-2 rounded-md py-0.5 text-left"
           >
-            <span className="text-[18px] font-bold tracking-tight text-aegis-text">
+            <span className="text-[24px] font-bold leading-none tracking-[-0.02em] text-aegis-text">
               ScamLens
             </span>
           </button>
