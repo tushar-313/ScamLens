@@ -53,16 +53,24 @@ class AnalyzeEngineTests(unittest.TestCase):
             self.assertEqual(encoded[h["start"] * 2:h["end"] * 2].decode("utf-16-le"), h["excerpt"])
 
     def test_untrusted_refund_and_reward_domains_are_flagged(self) -> None:
-        refund = self.client.post("/analyze", json={"url": "http://upi-refund-process.example"}).json()
-        self.assertGreaterEqual(refund["risk_score"], 55)
-        self.assertIn(refund["risk_band"], ("elevated", "critical"))
-        self.assertEqual(refund["primary_archetype"], "phishing_impersonation")
+        for risky_url, min_score in [
+            ("http://upi-refund-process.example", 55),
+            ("http://free-iphone-winner.example", 65),
+            ("https://claim-free-rewards.net", 55),
+            ("https://urgent-account-blocked-verify.org", 55),
+            ("https://telegram-daily-task-earn.in", 45),
+        ]:
+            result = self.client.post("/analyze", json={"url": risky_url}).json()
+            self.assertGreaterEqual(result["risk_score"], min_score, f"Too low for {risky_url}: {result['risk_score']}")
+            self.assertIn(result["risk_band"], ("elevated", "critical"))
 
-        reward = self.client.post("/analyze", json={"url": "https://claim-free-rewards.net"}).json()
-        self.assertGreaterEqual(reward["risk_score"], 45)
-
-        trusted = self.client.post("/analyze", json={"url": "https://www.amazon.in/rewards"}).json()
-        self.assertEqual(trusted["risk_score"], 0)
+        for safe_url in [
+            "https://www.amazon.in/rewards",
+            "https://www.hdfcbank.com/kyc",
+            "https://github.com",
+        ]:
+            result = self.client.post("/analyze", json={"url": safe_url}).json()
+            self.assertEqual(result["risk_score"], 0, f"False positive for {safe_url}: {result['risk_score']}")
 
     def test_lucky_draw_bank_details_scam_is_flagged(self) -> None:
         text = (

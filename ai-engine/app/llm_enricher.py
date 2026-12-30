@@ -322,8 +322,9 @@ async def enrich_with_llm(
         return baseline
 
     model = config.llm_model or ("gemini-2.0-flash" if provider == "gemini" else "gpt-4o-mini")
-    content_block = (request.text or "").strip()[:4000]
+    raw_text_part = (request.text or "").strip()
     url_list = [u.defanged for u in baseline.url_signals[:5]]
+    content_block = raw_text_part[:4000] if raw_text_part else "\n".join(url_list)
     user_prompt = (
         "Deterministic baseline (floor — do NOT assume 0 means safe):\n"
         f"- risk_score: {baseline.risk_score}\n"

@@ -368,10 +368,19 @@ UPI_PATTERN = re.compile(r"upi://pay\?[^\s<>'\"]+", re.IGNORECASE)
 SUSPICIOUS_TLDS = {"xyz", "top", "zip", "click", "gq", "tk", "ml", "cf", "pw", "icu", "buzz", "support", "rest", "loan", "shop", "live"}
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "rb.gy", "cutt.ly", "is.gd", "shorturl.at", "ow.ly"}
 HOST_LURE_TERMS = {
+    "free", "winner", "winners", "win", "winning", "iphone", "macbook",
+    "lucky", "draw", "luckydraw", "gift", "gifts", "giftcard", "giveaway",
     "refund", "refunds", "reward", "rewards", "cashback", "prize", "prizes",
-    "lottery", "jackpot", "bonus", "airdrop", "claim", "kyc", "otp", "upi",
-    "verify", "verification", "login", "signin", "password", "wallet",
-    "unlock", "giveaway", "giftcard", "payout", "invoice",
+    "lottery", "jackpot", "bonus", "claim", "claims", "offer", "offers",
+    "clearance", "discount", "flashsale", "loot", "deal", "deals", "promo",
+    "coupon", "airdrop", "mint", "staking", "wallet", "crypto", "usdt",
+    "btc", "eth", "forex", "trading", "profit", "profits", "roi", "kyc",
+    "otp", "upi", "pin", "cvv", "verify", "verification", "login", "signin",
+    "password", "passcode", "auth", "unlock", "suspended", "blocked", "alert",
+    "urgent", "notice", "billing", "invoice", "payout", "payroll", "salary",
+    "earn", "task", "tasks", "job", "jobs", "hiring", "loan", "loans", "tax",
+    "customs", "parcel", "courier", "delivery", "police", "warrant",
+    "helpdesk", "recovery", "seed",
 }
 TRUSTED_ROOT_DOMAINS = {
     "google.com", "google.co.in", "youtube.com", "apple.com", "icloud.com",
