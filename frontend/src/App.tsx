@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { MoonIcon, SunIcon } from "./components/Icons";
 import LandingPage from "./features/landing/LandingPage";
+import ReportCrimePage from "./features/report/ReportCrimePage";
 import CommunityLookupPanel from "./features/trust/CommunityLookupPanel";
 import TrustAssistant from "./features/trust/TrustAssistant";
 import VaultPanel from "./features/vault/VaultPanel";
@@ -11,7 +12,7 @@ import {
   type TrustStatus,
 } from "./services/trust";
 
-type View = "landing" | "trust" | "community" | "vault";
+type View = "landing" | "trust" | "community" | "vault" | "report";
 type WorkspaceTab = Exclude<View, "landing">;
 type Theme = "light" | "dark";
 
@@ -24,6 +25,7 @@ const NAV_ITEMS: Array<{ id: WorkspaceTab; label: string }> = [
   { id: "trust", label: "Scanner" },
   { id: "community", label: "Community Lookup" },
   { id: "vault", label: "Private Vault" },
+  { id: "report", label: "Report a Crime" },
 ];
 
 type ViewTransitionDoc = Document & {
@@ -231,6 +233,9 @@ export default function App() {
                 proofSource={proofSource}
                 onClearDraft={() => setVaultDraft(null)}
               />
+            )}
+            {view === "report" && (
+              <ReportCrimePage onSaveToVault={handleSealToVault} />
             )}
           </div>
         )}
