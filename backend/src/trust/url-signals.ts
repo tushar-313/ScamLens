@@ -65,7 +65,77 @@ const SENSITIVE_PATH_TERMS = [
   "auth",
   "airdrop",
   "refund",
+  "reward",
+  "rewards",
+  "cashback",
+  "prize",
+  "lottery",
+  "bonus",
+  "giveaway",
+  "upi",
 ];
+
+const HOST_LURE_TERMS = new Set([
+  "refund",
+  "refunds",
+  "reward",
+  "rewards",
+  "cashback",
+  "prize",
+  "prizes",
+  "lottery",
+  "jackpot",
+  "bonus",
+  "airdrop",
+  "claim",
+  "kyc",
+  "otp",
+  "upi",
+  "verify",
+  "verification",
+  "login",
+  "signin",
+  "password",
+  "wallet",
+  "unlock",
+  "giveaway",
+  "giftcard",
+  "payout",
+  "invoice",
+]);
+
+const TRUSTED_ROOT_DOMAINS = new Set([
+  "google.com",
+  "google.co.in",
+  "youtube.com",
+  "apple.com",
+  "icloud.com",
+  "microsoft.com",
+  "live.com",
+  "outlook.com",
+  "amazon.com",
+  "amazon.in",
+  "flipkart.com",
+  "paypal.com",
+  "github.com",
+  "netflix.com",
+  "linkedin.com",
+  "npci.org.in",
+  "rbi.org.in",
+  "hdfcbank.com",
+  "icicibank.com",
+  "sbi.co.in",
+  "axisbank.com",
+  "phonepe.com",
+  "paytm.com",
+  "razorpay.com",
+  "stripe.com",
+  "binance.com",
+  "coinbase.com",
+  "metamask.io",
+  "chase.com",
+  "whatsapp.com",
+]);
 
 const OFFICIAL_DOMAINS: Record<string, string[]> = {
   paypal: ["paypal.com"],
@@ -278,10 +348,17 @@ export async function analyzeUrlSignals(
       parsed.port && parsed.port !== "80" && parsed.port !== "443",
     );
     const lookalike = ip ? null : detectLookalike(host);
+    const isTrustedRoot = !ip && TRUSTED_ROOT_DOMAINS.has(rootDomain(host));
+    const hostWithoutTld =
+      parts.length > 1 ? parts.slice(0, -1).join(".") : host;
+    const hostTokens = hostWithoutTld.split(/[^a-z0-9]+/).filter(Boolean);
+    const hostLureTerms = isTrustedRoot
+      ? []
+      : Array.from(new Set(hostTokens.filter((tok) => HOST_LURE_TERMS.has(tok))));
     const pathAndQuery = `${parsed.pathname}${parsed.search}`.toLowerCase();
-    const suspiciousPathTerms = SENSITIVE_PATH_TERMS.filter((term) =>
-      pathAndQuery.includes(term),
-    );
+    const suspiciousPathTerms = isTrustedRoot
+      ? []
+      : SENSITIVE_PATH_TERMS.filter((term) => pathAndQuery.includes(term));
 
     const flags: string[] = [];
     if (ip) flags.push("ip_literal_host");
@@ -293,6 +370,12 @@ export async function analyzeUrlSignals(
     if (riskyPort) flags.push("non_standard_port");
     if (lookalike) flags.push(`lookalike_${lookalike}`);
     if (subdomainCount >= 3) flags.push("excessive_subdomains");
+    if (hostLureTerms.length > 0) {
+      flags.push("host_lure_keywords");
+      for (const term of hostLureTerms.slice(0, 4)) {
+        flags.push(`host_lure_${term}`);
+      }
+    }
     if (suspiciousPathTerms.length > 0) flags.push("credential_path_terms");
 
     let domainAgeDays: number | null = null;

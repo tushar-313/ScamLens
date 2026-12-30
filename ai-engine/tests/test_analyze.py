@@ -52,6 +52,18 @@ class AnalyzeEngineTests(unittest.TestCase):
         for h in data["highlights"]:
             self.assertEqual(encoded[h["start"] * 2:h["end"] * 2].decode("utf-16-le"), h["excerpt"])
 
+    def test_untrusted_refund_and_reward_domains_are_flagged(self) -> None:
+        refund = self.client.post("/analyze", json={"url": "http://upi-refund-process.example"}).json()
+        self.assertGreaterEqual(refund["risk_score"], 55)
+        self.assertIn(refund["risk_band"], ("elevated", "critical"))
+        self.assertEqual(refund["primary_archetype"], "phishing_impersonation")
+
+        reward = self.client.post("/analyze", json={"url": "https://claim-free-rewards.net"}).json()
+        self.assertGreaterEqual(reward["risk_score"], 45)
+
+        trusted = self.client.post("/analyze", json={"url": "https://www.amazon.in/rewards"}).json()
+        self.assertEqual(trusted["risk_score"], 0)
+
     def test_lucky_draw_bank_details_scam_is_flagged(self) -> None:
         text = (
             "CONGRATULATIONS!!! 🥳\n"

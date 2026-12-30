@@ -367,6 +367,20 @@ INLINE_URL_PATTERN = re.compile(r"https?://[^\s<>'\"()]+", re.IGNORECASE)
 UPI_PATTERN = re.compile(r"upi://pay\?[^\s<>'\"]+", re.IGNORECASE)
 SUSPICIOUS_TLDS = {"xyz", "top", "zip", "click", "gq", "tk", "ml", "cf", "pw", "icu", "buzz", "support", "rest", "loan", "shop", "live"}
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "rb.gy", "cutt.ly", "is.gd", "shorturl.at", "ow.ly"}
+HOST_LURE_TERMS = {
+    "refund", "refunds", "reward", "rewards", "cashback", "prize", "prizes",
+    "lottery", "jackpot", "bonus", "airdrop", "claim", "kyc", "otp", "upi",
+    "verify", "verification", "login", "signin", "password", "wallet",
+    "unlock", "giveaway", "giftcard", "payout", "invoice",
+}
+TRUSTED_ROOT_DOMAINS = {
+    "google.com", "google.co.in", "youtube.com", "apple.com", "icloud.com",
+    "microsoft.com", "live.com", "outlook.com", "amazon.com", "amazon.in",
+    "flipkart.com", "paypal.com", "github.com", "netflix.com", "linkedin.com",
+    "npci.org.in", "rbi.org.in", "hdfcbank.com", "icicibank.com", "sbi.co.in",
+    "axisbank.com", "phonepe.com", "paytm.com", "razorpay.com", "stripe.com",
+    "binance.com", "coinbase.com", "metamask.io", "chase.com", "whatsapp.com",
+}
 BRAND_KEYWORDS = ("paypal", "google", "microsoft", "apple", "amazon", "flipkart", "myntra", "chase", "sbi", "hdfc", "icici", "axis", "metamask", "binance", "coinbase", "netflix", "whatsapp")
 
 
@@ -529,8 +543,13 @@ def _fallback_parse_url(raw: str) -> UrlSignal:
     except ValueError:
         risky_port = True
         malformed_port = True
-    path_terms = [
-        t for t in ("login", "signin", "verify", "kyc", "update", "secure", "account", "wallet", "claim", "otp", "password", "auth", "airdrop", "refund", "invoice", "checkout")
+    root_dom = ".".join(parts[-3:]) if len(parts) >= 3 and ".".join(parts[-2:]) in ("co.in", "co.uk", "org.in", "gov.in", "ac.in", "com.au") else (".".join(parts[-2:]) if len(parts) >= 2 else host)
+    is_trusted = (not is_ip) and (root_dom in TRUSTED_ROOT_DOMAINS)
+    host_no_tld = ".".join(parts[:-1]) if len(parts) > 1 else host
+    host_tokens = [tok for tok in re.split(r"[^a-z0-9]+", host_no_tld) if tok]
+    host_lures: List[str] = [] if is_trusted else list(dict.fromkeys(tok for tok in host_tokens if tok in HOST_LURE_TERMS))
+    path_terms = [] if is_trusted else [
+        t for t in ("login", "signin", "verify", "kyc", "update", "secure", "account", "wallet", "claim", "otp", "password", "auth", "airdrop", "refund", "reward", "rewards", "cashback", "prize", "lottery", "bonus", "giveaway", "upi", "invoice", "checkout")
         if t in (parsed.path + "?" + parsed.query).lower()
     ]
     lookalike = None
@@ -558,6 +577,10 @@ def _fallback_parse_url(raw: str) -> UrlSignal:
         flags.append("unencrypted_http")
     if lookalike:
         flags.append(f"lookalike_{lookalike}")
+    if host_lures:
+        flags.append("host_lure_keywords")
+        for term in host_lures[:4]:
+            flags.append(f"host_lure_{term}")
     if sub_count >= 3:
         flags.append("excessive_subdomains")
     if path_terms:
@@ -829,6 +852,40 @@ def _analyze_urls(
                     weight=18,
                 )
             )
+        # Flag refund/reward/cashback/upi/kyc/prize/etc. in ANY non-trusted hostname.
+        host_parts = [p for p in u.host.split(".") if p]
+        u_root = ".".join(host_parts[-3:]) if len(host_parts) >= 3 and ".".join(host_parts[-2:]) in ("co.in", "co.uk", "org.in", "gov.in", "ac.in", "com.au") else (".".join(host_parts[-2:]) if len(host_parts) >= 2 else u.host)
+        if not u.is_ip_literal and u_root not in TRUSTED_ROOT_DOMAINS:
+            host_lures = [f[len("host_lure_"):] for f in u.flags if f.startswith("host_lure_") and f != "host_lure_keywords"]
+            if not host_lures:
+                host_no_tld = ".".join(host_parts[:-1]) if len(host_parts) > 1 else u.host
+                host_lures = list(dict.fromkeys(tok for tok in re.split(r"[^a-z0-9]+", host_no_tld) if tok in HOST_LURE_TERMS))
+            if host_lures:
+                lure_weight = min(62.0, 34.0 + (len(host_lures) - 1) * 14.0)
+                score += lure_weight
+                target_arch: ScamArchetypeKey = (
+                    "investment_crypto"
+                    if any(k in ("airdrop", "wallet") for k in host_lures)
+                    else "phishing_impersonation"
+                )
+                archetype_scores[target_arch] += min(56.0, lure_weight)
+                archetype_signals[target_arch].append(f"Lure domain keywords ({', '.join(host_lures[:4])})")
+                evidence.append(
+                    EvidenceItem(
+                        id=f"{prefix}-host-lure",
+                        category="url",
+                        status="observed",
+                        severity="high" if len(host_lures) >= 2 else "medium",
+                        title="High-risk lure keyword(s) in untrusted domain",
+                        detail=(
+                            f"Untrusted host `{u.host}` contains sensitive payment/reward/verification keyword(s): "
+                            f"{', '.join(host_lures[:4])}. Official services rarely serve refunds or rewards from unrelated domains."
+                        ),
+                        source="URL Signal Inspector",
+                        excerpt=u.defanged,
+                        weight=lure_weight,
+                    )
+                )
         if u.suspicious_path_terms:
             score += 18
             if "checkout" in u.suspicious_path_terms or "shop" in u.host:
