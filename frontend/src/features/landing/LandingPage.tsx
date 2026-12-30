@@ -39,12 +39,7 @@ export default function LandingPage({ onOpenWorkspace }: Props) {
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-14">
           {/* Left column */}
           <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-aegis-border bg-aegis-panel px-3.5 py-1.5 text-xs font-medium text-aegis-secondary">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <span>Scam Checker · QR Safety · Private Evidence Vault</span>
-            </div>
-
-            <h1 className="mt-7 text-[clamp(2.5rem,5.2vw,4rem)] font-bold leading-[1.06] tracking-[-0.035em] text-aegis-text">
+            <h1 className="text-[clamp(2.5rem,5.2vw,4rem)] font-bold leading-[1.06] tracking-[-0.035em] text-aegis-text">
               From a Suspicious
               <br />
               Link to Verified,
