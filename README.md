@@ -4,7 +4,7 @@
 
 ScamLens is a local-first anti-scam co-pilot and post-quantum evidence vault. It inspects suspicious messages, URLs, QR payment codes (`upi://pay`), and screenshots — surfacing **highlighted evidence**, **calibrated uncertainty bounds**, and **actionable next steps** instead of a blunt `SAFE / UNSAFE` stamp — and lets users seal findings into client-side **NIST FIPS 203/204** encrypted records or offline-verifiable `.aegis.json` proof cards.
 
-![ScamLens Landing Page](docs/screenshots/landing-hero.jpg)
+![ScamLens Landing Page](docs/screenshots/landing-hero-v2.jpg)
 
 ---
 
@@ -58,23 +58,23 @@ ScamLens addresses both problems with a **two-part workflow**:
 
 The landing page pairs a crisp split editorial hero — headline, plain-English scope covering impersonation, account takeover, harassment, and fraud, `Open workspace` and `Add to Chrome` actions, and **Broad Coverage / Private / Safe** summary points — with the ScamLens mascot (*"Check before you trust."*).
 
-![ScamLens Landing Hero](docs/screenshots/landing-hero.jpg)
+![ScamLens Landing Hero](docs/screenshots/landing-hero-v2.jpg)
 
 Below the hero, the **How ScamLens helps you stay safe** pillars link straight into each workspace tab (`Scanner`, `Community Lookup`, `Private Vault`), followed by a clean CTA strip with `Add to Chrome` and the obsidian ScamLens footer.
 
-![ScamLens Foundational Pillars and Footer](docs/screenshots/landing-pillars.jpg)
+![ScamLens Foundational Pillars and Footer](docs/screenshots/landing-pillars-v2.jpg)
 
 ### 2. Multi-Modal Scanner
 
 A streamlined four-tab workspace (`Scanner` · `Community Lookup` · `Private Vault` · `Report a Crime`) with a 1-click **Add to Chrome** button. The Scanner accepts **free-form text** (SMS, email, WhatsApp, job offer, invoice, or factual claim), **URLs or `upi://pay` payment intents**, **QR code images / webcam frames** (decoded locally with `jsQR`), and **screenshots/photos** (up to 5 MB for magic-byte, metadata, and ELA forensics). Verdict cards pair calibrated risk bounds with friendly safe/caution/danger mascot guides (`guide-safe.webp`, `guide-caution.webp`, `guide-danger.webp`).
 
-![ScamLens Scanner](docs/screenshots/scanner.jpg)
+![ScamLens Scanner](docs/screenshots/scanner-v2.jpg)
 
 ### 3. Community Trust Lookup
 
 A privacy-preserving lookup and reporting ledger backed by normalized **SHA3-256** hashes. The ledger starts completely clean with no fabricated seed counts — users look up or report domains and UPI handles directly, or flag an indicator straight from Scanner results.
 
-![ScamLens Community Lookup](docs/screenshots/community-lookup.jpg)
+![ScamLens Community Lookup](docs/screenshots/community-lookup-v2.jpg)
 
 Below the lookup panel, the curated **Watch list — Scam trends to watch for** (`ScamTrendsSection.tsx`) highlights commonly impersonated brands (major banks, courier/delivery, payment & UPI apps, online marketplaces, big tech) and emerging lure patterns for quick awareness.
 
@@ -87,7 +87,7 @@ Combines three capabilities inside one tab:
 2. **Try locking a report on your device** — runs an ephemeral `ML-KEM-768` + `AES-256-GCM` + `ML-DSA-65` seal, verify, and unlock round-trip in browser memory without requiring PostgreSQL.
 3. **Persistent encrypted vault** — PostgreSQL-backed account access (`Sign in` / `Register`), 24-word BIP-39 recovery wrapping, and ciphertext-only signed record storage.
 
-![ScamLens Private Evidence Vault](docs/screenshots/pqc-vault.jpg)
+![ScamLens Private Evidence Vault](docs/screenshots/pqc-vault-v2.jpg)
 
 ### 5. Report a Cybercrime
 
