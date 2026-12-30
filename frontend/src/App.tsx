@@ -1,7 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { MoonIcon, SunIcon } from "./components/Icons";
-import ArchitectureView from "./features/architecture/ArchitectureView";
 import LandingPage from "./features/landing/LandingPage";
 import CommunityLookupPanel from "./features/trust/CommunityLookupPanel";
 import TrustAssistant from "./features/trust/TrustAssistant";
@@ -12,7 +11,7 @@ import {
   type TrustStatus,
 } from "./services/trust";
 
-type View = "landing" | "trust" | "community" | "vault" | "architecture";
+type View = "landing" | "trust" | "community" | "vault";
 type WorkspaceTab = Exclude<View, "landing">;
 type Theme = "light" | "dark";
 
@@ -25,7 +24,6 @@ const NAV_ITEMS: Array<{ id: WorkspaceTab; label: string }> = [
   { id: "trust", label: "Scanner" },
   { id: "community", label: "Community Lookup" },
   { id: "vault", label: "PQC Vault" },
-  { id: "architecture", label: "Architecture" },
 ];
 
 type ViewTransitionDoc = Document & {
@@ -249,7 +247,6 @@ export default function App() {
                 status={status}
               />
             )}
-            {view === "architecture" && <ArchitectureView />}
           </div>
         )}
       </main>

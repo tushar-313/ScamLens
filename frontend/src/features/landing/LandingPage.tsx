@@ -4,9 +4,7 @@ import type { TrustStatus } from "../../services/trust";
 
 interface Props {
   status: TrustStatus | null;
-  onOpenWorkspace: (
-    tab?: "trust" | "community" | "vault" | "architecture",
-  ) => void;
+  onOpenWorkspace: (tab?: "trust" | "community" | "vault") => void;
 }
 
 const PILLARS = [
@@ -230,13 +228,7 @@ export default function LandingPage({ status, onOpenWorkspace }: Props) {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => onOpenWorkspace("architecture")}
-              className="ui-btn-secondary"
-            >
-              View architecture
-            </button>
+            <AddToChromeButton className="py-2.5 text-sm" />
             <button
               type="button"
               onClick={() => onOpenWorkspace("trust")}
