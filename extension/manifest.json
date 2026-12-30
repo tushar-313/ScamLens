@@ -8,8 +8,14 @@
   "background": {
     "service_worker": "background.js"
   },
+  "icons": {
+    "128": "icon-128.png"
+  },
   "action": {
     "default_title": "Inspect with ScamLens",
+    "default_icon": {
+      "128": "icon-128.png"
+    },
     "default_popup": "popup.html"
   }
 }

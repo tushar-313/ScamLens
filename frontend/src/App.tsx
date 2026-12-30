@@ -142,8 +142,15 @@ export default function App() {
               setView("landing");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className="flex cursor-pointer items-baseline gap-2 rounded-md py-0.5 text-left"
+            className="flex cursor-pointer items-center gap-2.5 rounded-md py-0.5 text-left"
           >
+            <img
+              src="/scamlens-icon.png"
+              alt=""
+              width={34}
+              height={34}
+              className="h-[34px] w-[34px] rounded-lg border border-aegis-border/70 object-cover"
+            />
             <span className="text-[24px] font-bold leading-none tracking-[-0.02em] text-aegis-text">
               ScamLens
             </span>
@@ -255,8 +262,15 @@ export default function App() {
                   setView("landing");
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="flex cursor-pointer items-baseline gap-2 text-left"
+                className="flex cursor-pointer items-center gap-2.5 text-left"
               >
+                <img
+                  src="/scamlens-icon.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="h-7 w-7 rounded-md object-cover"
+                />
                 <span className="text-base font-bold tracking-tight text-[#f4f4f5]">
                   ScamLens
                 </span>
