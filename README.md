@@ -1,16 +1,16 @@
-# Aegis Trust
+# ScamLens
 
 **From a Suspicious Link to Verified, Tamper-Proof Report.**
 
-Aegis Trust is a local-first anti-scam co-pilot and post-quantum evidence vault. It inspects suspicious messages, URLs, QR payment codes (`upi://pay`), and screenshots — surfacing **highlighted evidence**, **calibrated uncertainty bounds**, and **actionable next steps** instead of a blunt `SAFE / UNSAFE` stamp — and lets users seal findings into client-side **NIST FIPS 203/204** encrypted records or offline-verifiable `.aegis.json` proof cards.
+ScamLens is a local-first anti-scam co-pilot and post-quantum evidence vault. It inspects suspicious messages, URLs, QR payment codes (`upi://pay`), and screenshots — surfacing **highlighted evidence**, **calibrated uncertainty bounds**, and **actionable next steps** instead of a blunt `SAFE / UNSAFE` stamp — and lets users seal findings into client-side **NIST FIPS 203/204** encrypted records or offline-verifiable `.aegis.json` proof cards.
 
-![Aegis Trust Landing Page](docs/screenshots/landing-hero.jpg)
+![ScamLens Landing Page](docs/screenshots/landing-hero-v2.jpg)
 
 ---
 
 ## Table of Contents
 
-- [Why Aegis Trust?](#why-aegis-trust)
+- [Why ScamLens?](#why-scamlens)
 - [Visual Walkthrough](#visual-walkthrough)
 - [Top 5 Global Scam Archetypes Covered](#top-5-global-scam-archetypes-covered)
 - [System Architecture](#system-architecture)
@@ -25,6 +25,7 @@ Aegis Trust is a local-first anti-scam co-pilot and post-quantum evidence vault.
 - [API Reference](#api-reference)
 - [Repository Structure](#repository-structure)
 - [Running Locally](#running-locally)
+- [Deployment & QA](#deployment--qa)
 - [Environment Variables](#environment-variables)
 - [Testing & Verification](#testing--verification)
 - [Current Limitations](#current-limitations)
@@ -32,57 +33,73 @@ Aegis Trust is a local-first anti-scam co-pilot and post-quantum evidence vault.
 
 ---
 
-## Why Aegis Trust?
+## Why ScamLens?
 
 Most consumer scam checkers fail in two ways:
 
 1. **Opaque binary verdicts:** Labeling a message or link simply `SAFE` or `UNSAFE` hides the underlying cues, exaggerates certainty when live evidence is missing, and fails to teach users how to verify independently.
 2. **Ephemeral, mutable outputs:** When users do encounter fraud, screenshots and copy-pasted risk summaries can be altered easily — and storing sensitive evidence on a standard server exposes plaintext data.
 
-Aegis Trust addresses both problems with a **two-part workflow**:
+ScamLens addresses both problems with a **two-part workflow**:
 
-| Principle | How Aegis Trust Implements It |
+| Principle | How ScamLens Implements It |
 | --- | --- |
 | **Explainable evidence** | Inline character-span highlights on the pasted text, URL Anatomy X-Ray breakdown, and distinct cards separating **observed signals** from **unverified cues**. |
 | **Calibrated uncertainty** | Every scan returns a point score (`0–100`) **plus** an uncertainty band (`[confidence_low, confidence_high]`) that widens honestly when inputs are sparse, RDAP is skipped, EXIF is missing, or claims are unverifiable. |
 | **Zero blind URL egress** | The server never blindly fetches untrusted URLs. Links are defanged (`hxxps://`, `[.]`) and inspected syntactically; only optional SSRF-safe RDAP domain-age lookups are performed on valid public hostnames. |
 | **Post-quantum integrity** | Reports can be sealed client-side with `ML-KEM-768` + `AES-256-GCM` + `SHA3-256` and signed with `ML-DSA-65`, or exported as portable `.aegis.json` proof cards verifiable offline in the browser. |
-| **Theme & accessibility** | Pure white (`#ffffff`) default theme with a top-right → bottom-left diagonal circular View Transitions reveal into obsidian dark mode, keyboard focus rings, and `prefers-reduced-motion` support. |
+| **Theme & accessibility** | Soft lavender light-mode default with a top-right → bottom-left diagonal circular View Transitions reveal into obsidian dark mode, keyboard focus rings, and `prefers-reduced-motion` support. |
 
 ---
 
 ## Visual Walkthrough
 
-### 1. Landing Page & Live Gateway Preview
+### 1. Landing Page & Mascot Hero
 
-The landing page pairs a crisp split editorial hero with a live status card reflecting the real backend gateway state (`ONLINE`/`READY`, `ELA + EXIF ready`, defanged URL inspector, and active cryptographic suite).
+The landing page pairs a crisp split editorial hero — headline, plain-English scope covering impersonation, account takeover, harassment, and fraud, `Open workspace` and `Add to Chrome` actions, and **Broad Coverage / Private / Safe** summary points — with the ScamLens mascot (*"Check before you trust."*).
 
-![Aegis Trust Landing Hero](docs/screenshots/landing-hero.jpg)
+![ScamLens Landing Hero](docs/screenshots/landing-hero-v2.jpg)
 
-Below the hero, the **Foundational Pillars** section links directly into each core workspace tab, followed by a subtle neutral CTA strip and a high-contrast obsidian anchor footer.
+Below the hero, the **How ScamLens helps you stay safe** pillars link straight into each workspace tab (`Scanner`, `Community Lookup`, `Private Vault`), followed by a clean CTA strip with `Add to Chrome` and the obsidian ScamLens footer.
 
-![Aegis Trust Foundational Pillars and Footer](docs/screenshots/landing-pillars.jpg)
+![ScamLens Foundational Pillars and Footer](docs/screenshots/landing-pillars-v2.jpg)
 
 ### 2. Multi-Modal Scanner
 
-The Scanner accepts **free-form text** (SMS, email, WhatsApp, job offer, invoice, or factual claim), **URLs or `upi://pay` payment intents**, **QR code images / webcam frames** (decoded locally with `jsQR`), and **screenshots/photos** (up to 5 MB for magic-byte, metadata, and ELA forensics). Two compact optional example chips (`Phishing SMS`, `UPI QR Request`) let you test the pipeline immediately.
+A streamlined four-tab workspace (`Scanner` · `Community Lookup` · `Private Vault` · `Report a Crime`) with a 1-click **Add to Chrome** button. The Scanner accepts **free-form text** (SMS, email, WhatsApp, job offer, invoice, or factual claim), **URLs or `upi://pay` payment intents**, **QR code images / webcam frames** (decoded locally with `jsQR`), and **screenshots/photos** (up to 5 MB for magic-byte, metadata, and ELA forensics). Verdict cards pair calibrated risk bounds with friendly safe/caution/danger mascot guides (`guide-safe.webp`, `guide-caution.webp`, `guide-danger.webp`).
 
-![Aegis Trust Scanner](docs/screenshots/scanner.jpg)
+![ScamLens Scanner](docs/screenshots/scanner-v2.jpg)
 
-### 3. Community-Verified Trust Lookup
+### 3. Community Trust Lookup
 
 A privacy-preserving lookup and reporting ledger backed by normalized **SHA3-256** hashes. The ledger starts completely clean with no fabricated seed counts — users look up or report domains and UPI handles directly, or flag an indicator straight from Scanner results.
 
-![Aegis Trust Community Lookup](docs/screenshots/community-lookup.jpg)
+![ScamLens Community Lookup](docs/screenshots/community-lookup-v2.jpg)
 
-### 4. Post-Quantum Evidence Vault & Proof Card Verifier
+Below the lookup panel, the curated **Watch list — Scam trends to watch for** (`ScamTrendsSection.tsx`) highlights commonly impersonated brands (major banks, courier/delivery, payment & UPI apps, online marketplaces, big tech) and emerging lure patterns for quick awareness.
+
+![ScamLens Scam Trends Watch List](docs/screenshots/scam-trends.jpg)
+
+### 4. Private Evidence Vault & Tamper-Proof Report Checker
 
 Combines three capabilities inside one tab:
-1. **Signed Proof Card Verifier (`.aegis.json`)** — exports any scanned report with a `SHA3-256` digest and `ML-DSA-65` signature, verifies offline, and includes a 1-click **Test tamper** button that modifies `risk_score` to demonstrate immediate verification failure.
-2. **Local Round-Trip Encryption Check** — runs ephemeral `ML-KEM-768` + `AES-256-GCM` + `ML-DSA-65` encapsulation, encryption, signing, verification, and decryption in memory without requiring PostgreSQL.
-3. **Persistent Encrypted Vault** — PostgreSQL-backed account access, 24-word BIP-39 recovery wrapping, and ciphertext-only signed record storage.
+1. **Tamper-proof report checker (`.aegis.json`)** — exports any scanned report with a `SHA3-256` digest and `ML-DSA-65` signature, verifies offline, and includes a 1-click **Test tamper** button that modifies `risk_score` to demonstrate immediate verification failure.
+2. **Try locking a report on your device** — runs an ephemeral `ML-KEM-768` + `AES-256-GCM` + `ML-DSA-65` seal, verify, and unlock round-trip in browser memory without requiring PostgreSQL.
+3. **Persistent encrypted vault** — PostgreSQL-backed account access (`Sign in` / `Register`), 24-word BIP-39 recovery wrapping, and ciphertext-only signed record storage.
 
-![Aegis Trust PQC Vault](docs/screenshots/pqc-vault.jpg)
+![ScamLens Private Evidence Vault](docs/screenshots/pqc-vault-v2.jpg)
+
+### 5. Report a Cybercrime
+
+A calm, guided workspace tab (`ReportCrimePage.tsx`) designed for stressful moments — covering broad cybercrime beyond financial theft (account takeover, harassment, impersonation, scams, and fraud). It surfaces official India reporting channels (**Call `1930`** and **`cybercrime.gov.in`**), a private incident form with copy/download summary and **Save to Vault** handoff, and a quick checklist of what to keep ready.
+
+![ScamLens Report a Cybercrime](docs/screenshots/report-crime.jpg)
+
+### 6. Chrome Extension Companion (MV3)
+
+The dark-themed **ScamLens — Anti-Scam Co-Pilot** Manifest V3 popup brings ScamLens straight into the flow of browsing. Click the icon on any tab or right-click highlighted text/links to trigger **Inspect with ScamLens** — strictly talking to `127.0.0.1:3001`, with lightweight offline syntax fallback if the gateway is stopped.
+
+![ScamLens Chrome Extension Popup](docs/screenshots/chrome-extension.png)
 
 ---
 
@@ -107,26 +124,27 @@ In addition, two cross-cutting detectors run on every text submission:
 
 ## System Architecture
 
-Aegis Trust runs as three decoupled local services plus an optional Manifest V3 browser extension companion. PostgreSQL is **optional** — scanning, QR decoding, community lookup, `.aegis.json` proof verification, and the local PQC round-trip test all run with zero database setup.
+ScamLens runs as three decoupled local services plus an optional Manifest V3 browser extension companion. PostgreSQL is **optional** — scanning, QR decoding, community lookup, `.aegis.json` proof verification, and the local PQC round-trip test all run with zero database setup.
 
 ```mermaid
 flowchart LR
     subgraph Client["Client Surfaces"]
-        WEB["React + Vite + Tailwind\nWeb App (127.0.0.1:5173)"]
-        EXT["Chrome Extension (MV3)\nPopup + Context Menu"]
+        WEB["React + Vite + Tailwind\nScanner · Community + Watch List\nPrivate Vault · Report a Crime"]
+        EXT["Chrome Extension (MV3)\nPopup + Context Menu\nOffline Fallback"]
     end
 
-    subgraph Crypto["Browser-Side Crypto & QR"]
+    subgraph Browser["Browser-Local Processing"]
         JSQR["jsQR Local Decoder\n(URLs & upi://pay)"]
         PQC["@noble/post-quantum\nML-KEM-768 · ML-DSA-65\nAES-256-GCM · SHA3-256"]
     end
 
     subgraph Gateway["Trust Gateway API · Node/Express (127.0.0.1:3001)"]
-        TRUST["/trust/* Routes\nURL + EXIF + Magic Bytes\nCommunity Lookup"]
+        TRUST["/trust/* Routes\nURL + EXIF + Magic Bytes\nSHA3-256 Community Ledger"]
         AUTH["/auth/* & /vault/* Routes\nArgon2id · Sessions\nCiphertext CRUD"]
     end
 
     subgraph AI["AI Analysis Engine · FastAPI (127.0.0.1:8000)"]
+        LIM["RequestLimitMiddleware\nasyncio.Semaphore(2)\nThread-Pool Execution"]
         DET["Top-5 Scam Detectors\nUPI & Unicode Inspector\nUncertainty Calibrator"]
         ELA["Pillow + NumPy\nEXIF & ELA Heatmap"]
         LLM["Optional LLM Enricher\nGemini / OpenAI"]
@@ -143,7 +161,8 @@ flowchart LR
     WEB --> AUTH
     EXT -->|"chrome-extension://\n(/trust/* only)"| TRUST
     TRUST --> RDAP
-    TRUST --> DET
+    TRUST --> LIM
+    LIM --> DET
     DET --> ELA
     DET -.->|"if API key set"| LLM
     AUTH -.->|"optional"| PG
@@ -270,7 +289,7 @@ Implemented in `backend/src/trust/community-store.ts`:
 
 ## Post-Quantum Evidence Vault & Proof Cards
 
-The original vault cryptography (`frontend/src/lib/crypto/` + `backend/src/vault/`) is integrated as the tamper-evident evidence layer inside Aegis Trust.
+The original vault cryptography (`frontend/src/lib/crypto/` + `backend/src/vault/`) is integrated as the tamper-evident evidence layer inside ScamLens.
 
 ### Cryptographic Envelope Flow (`v1`)
 
@@ -382,12 +401,17 @@ erDiagram
 
 ## Chrome Extension Companion (MV3)
 
-Located in `extension/`, the Manifest V3 companion connects directly to your local Trust Gateway (`http://127.0.0.1:3001/trust/analyze`):
+Located in `extension/` (and downloadable right inside the app via **Add to Chrome** → `frontend/public/aegis-trust-extension.zip`), the Manifest V3 companion connects directly to your local Trust Gateway (`http://127.0.0.1:3001/trust/analyze`).
 
-- **Minimal permissions:** `activeTab`, `contextMenus`, `storage`, and `host_permissions` restricted to `http://127.0.0.1:3001/*`.
-- **Active-tab scan:** Click the extension icon to inspect the current webpage URL or paste message text.
-- **Context menu:** Right-click any selected text or hyperlink on any site and pick **Inspect with AEGIS TRUST**.
-- **Offline fallback:** If the local backend is not running, the popup automatically falls back to lightweight local URL/phrase checks.
+> **Why the extension is our edge:** Most anti-scam tools fail at the exact moment people are in a rush — nobody stops to copy a link, open a website, and paste it in. The extension meets users directly in the flow of browsing with a right-click **Inspect with ScamLens** habit loop, zero broad tracking permissions, local-first privacy, and automatic offline checks.
+
+- **Minimal permissions:** `activeTab`, `contextMenus`, `storage`, and `host_permissions` restricted strictly to `http://127.0.0.1:3001/*` (no `<all_urls>`).
+- **Active-tab scan:** Click the extension icon to inspect the current webpage URL or paste suspicious message text.
+- **Context menu:** Right-click any selected text or hyperlink on any site and pick **Inspect with ScamLens** (stores `pendingScan` and auto-opens the popup).
+- **Offline fallback:** If the local backend is not running, `localFallbackScan()` runs lightweight checks for plain `http://`, risky TLDs, and OTP/KYC lures while honestly widening the uncertainty margin to `±25`.
+- **Zero build step:** Loads straight into Chrome, Edge, or Brave as an unpacked extension.
+
+![ScamLens Chrome Extension Popup](docs/screenshots/chrome-extension.png)
 
 ### Loading the Extension
 
@@ -448,26 +472,38 @@ Located in `extension/`, the Manifest V3 companion connects directly to your loc
 ## Repository Structure
 
 ```text
-aegis_vault/
+ScamLens/
 ├── frontend/
-│   ├── index.html                        # Pure white default + zero-FOUC theme loader
+│   ├── index.html                        # Soft lavender default + favicon + zero-FOUC theme loader
+│   ├── vercel.json                       # Vercel SPA deployment configuration
 │   ├── vite.config.ts
+│   ├── playwright.config.ts              # Browser crypto tests
+│   ├── playwright.auth.config.ts         # Account/vault E2E tests
+│   ├── playwright.trust.config.ts        # Scanner & QR E2E tests
+│   ├── public/
+│   │   ├── aegis-trust-extension.zip     # Downloadable MV3 extension bundle
+│   │   ├── scamlens-icon.png / scamlens-logo.png
+│   │   └── guides/                       # hero-mascot.webp & safe/caution/danger guides
 │   └── src/
-│       ├── App.tsx                       # Landing <-> workspace shell, diagonal theme transition, footer
-│       ├── style.css                     # Light/dark semantic tokens, View Transition rules, base scale
-│       ├── components/Icons.tsx          # Cohesive inline SVG icon set
+│       ├── App.tsx                       # Landing <-> 4-tab workspace, diagonal theme reveal, footer
+│       ├── style.css                     # Soft lavender light / obsidian dark tokens & View Transitions
+│       ├── components/
+│       │   ├── AddToChromeButton.tsx     # Extension ZIP download + install modal
+│       │   └── Icons.tsx                 # Cohesive inline SVG icon set
 │       ├── features/
-│       │   ├── landing/LandingPage.tsx   # Split editorial hero, live status card, pillars, CTA
+│       │   ├── landing/LandingPage.tsx   # Split hero with mascot, 3 pillars, CTA strip
 │       │   ├── trust/
-│       │   │   ├── TrustAssistant.tsx    # Multi-modal scanner, gauge, highlights, checklist
+│       │   │   ├── TrustAssistant.tsx    # Multi-modal scanner, gauge, highlights, mascot verdicts
 │       │   │   ├── QrScanner.tsx         # Local jsQR image & webcam decoder
 │       │   │   ├── UrlAnatomyXRay.tsx    # Structural URL spoof breakdown
-│       │   │   └── CommunityLookupPanel.tsx
+│       │   │   ├── CommunityLookupPanel.tsx
+│       │   │   └── ScamTrendsSection.tsx # Watch list: impersonated brands & emerging patterns
 │       │   ├── vault/
-│       │   │   ├── VaultPanel.tsx        # Local PQC check + persistent vault UI
+│       │   │   ├── VaultPanel.tsx        # Local PQC lock/unlock test + persistent vault UI
 │       │   │   └── ProofCardPanel.tsx    # .aegis.json offline signer, verifier & tamper test
-│       │   ├── auth/AuthPanel.tsx        # Register / sign-in / session controls
-│       │   └── architecture/ArchitectureView.tsx
+│       │   ├── report/
+│       │   │   └── ReportCrimePage.tsx   # Guided cybercrime reporting (1930, cybercrime.gov.in)
+│       │   └── auth/AuthPanel.tsx        # Register / sign-in / session controls
 │       ├── lib/crypto/                   # Canonical CBOR, ML-KEM-768, ML-DSA-65, BIP-39, FIPS vectors
 │       └── services/                     # Typed clients: trust.ts, vault.ts, auth.ts
 ├── backend/
@@ -480,11 +516,12 @@ aegis_vault/
 │   │   ├── trust/                        # url-signals.ts, media-signals.ts, community-store.ts, engine-client.ts
 │   │   ├── auth/                         # Argon2id password hashing, sessions, repository
 │   │   └── vault/                        # Canonical CBOR + ML-DSA-65 verification, repositories
-│   └── tests/                            # errors.test.ts, trust.test.ts, auth.test.ts, vault-*.test.ts
+│   └── tests/                            # auth, errors, trust, trust-security, vault-keyset, vault-records
 ├── ai-engine/
-│   ├── requirements.txt                  # FastAPI, Uvicorn, httpx, Pillow, NumPy
+│   ├── requirements.txt / requirements.lock
 │   ├── app/
-│   │   ├── main.py                       # /health, /samples, /analyze
+│   │   ├── main.py                       # /health, /samples, /analyze (Semaphore(2) + thread pool)
+│   │   ├── request_limits.py             # Request body size guard middleware
 │   │   ├── detectors.py                  # Top-5 rules, UPI parser, Unicode/jailbreak checks, calibration
 │   │   ├── forensics.py                  # EXIF/text extraction & JPEG Error Level Analysis
 │   │   ├── llm_enricher.py               # Optional Gemini / OpenAI summary refinement
@@ -494,11 +531,22 @@ aegis_vault/
 │   └── tests/test_analyze.py             # Unit tests for all 5 archetypes, UPI, evasion & ELA
 ├── extension/                            # Loadable Chrome MV3 browser extension companion
 │   ├── manifest.json
+│   ├── icon-128.png
 │   ├── background.js                     # Right-click context menu handler
 │   ├── popup.html / popup.css / popup.js
 │   └── README.md
+├── deploy/                               # Nginx reverse proxy, systemd units & env templates
+│   ├── DEPLOYMENT.txt
+│   ├── nginx.conf
+│   ├── aegis-engine.service / aegis-gateway.service
+│   └── engine.env.example / gateway.env.example
+├── qa/                                   # QA reports, dependency audits & live check script
+│   ├── FINAL_QA_REPORT.txt
+│   ├── HACKATHON_DEPLOYMENT_GUIDE.txt
+│   ├── QA_REPORT.txt
+│   └── live_check.py
 └── docs/
-    ├── screenshots/                      # README screenshots
+    ├── screenshots/                      # 8 current README screenshots
     ├── ARCHITECTURE.md
     ├── API_SPECIFICATION.md
     ├── CRYPTOGRAPHY.md
@@ -563,6 +611,14 @@ OPENAI_API_KEY=your_key .venv/bin/python -m uvicorn app.main:app --reload --port
 
 ---
 
+## Deployment & QA
+
+- **Frontend:** Ready for Vercel via [`frontend/vercel.json`](frontend/vercel.json).
+- **Backend + AI Engine:** Sample Nginx reverse proxy config, systemd service units (`aegis-gateway.service`, `aegis-engine.service`), and environment templates live in [`deploy/`](deploy) (see [`deploy/DEPLOYMENT.txt`](deploy/DEPLOYMENT.txt)).
+- **QA & Hackathon Guide:** Security audits, live endpoint checks (`qa/live_check.py`), and deployment notes are kept in [`qa/FINAL_QA_REPORT.txt`](qa/FINAL_QA_REPORT.txt) and [`qa/HACKATHON_DEPLOYMENT_GUIDE.txt`](qa/HACKATHON_DEPLOYMENT_GUIDE.txt).
+
+---
+
 ## Environment Variables
 
 ### Backend (`backend/.env` or process environment)
@@ -607,8 +663,11 @@ npm run lint
 # Frontend cryptographic unit tests (NIST ACVP FIPS 203/204, RFC 8949, BIP-39, HKDF)
 npm run test -w frontend
 
-# Backend gateway tests (URL signals, media magic bytes/EXIF, community lookup, extension CORS)
-npx tsx --test backend/tests/trust.test.ts backend/tests/errors.test.ts
+# Backend gateway tests (URL signals, media magic bytes/EXIF, community lookup, extension CORS & security)
+npx tsx --test backend/tests/trust.test.ts backend/tests/trust-security.test.ts backend/tests/errors.test.ts
+
+# Frontend trust/QR Playwright E2E tests
+npm run test:trust:e2e -w frontend
 
 # FastAPI AI engine tests (Top-5 archetypes, UPI quishing, RLO/homoglyph/jailbreak, ELA)
 cd ai-engine && .venv/bin/python -m unittest discover -s tests -v
@@ -647,4 +706,4 @@ TEST_DATABASE_URL=postgresql://127.0.0.1:5432/aegis_test npm run test:auth:e2e -
 
 ---
 
-© 2026 Aegis Trust. Advisory risk signals only — always verify high-stakes requests independently.
+© 2026 ScamLens. Advisory risk signals only — always verify high-stakes requests independently.

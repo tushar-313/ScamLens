@@ -1,7 +1,7 @@
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "aegis-inspect-selection",
-    title: "Inspect with AEGIS TRUST",
+    title: "Inspect with ScamLens",
     contexts: ["selection", "link"],
   });
 });

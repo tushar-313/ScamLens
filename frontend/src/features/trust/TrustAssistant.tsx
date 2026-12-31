@@ -1,15 +1,16 @@
 import {
-  useEffect,
   useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from "react";
+import AddToChromeButton from "../../components/AddToChromeButton";
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
   CheckCircleIcon,
+  ChevronDownIcon,
   FileCheckIcon,
   HelpCircleIcon,
   ImageIcon,
@@ -21,7 +22,6 @@ import {
   formatVaultReport,
   trustApi,
   TrustApiError,
-  type DemoSample,
   type ScamArchetypeKey,
   type Severity,
   type TextHighlight,
@@ -39,44 +39,66 @@ interface Props {
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-function bandMeta(band: TrustAnalysisResult["risk_band"]): {
-  label: string;
-  barClass: string;
+function guideMeta(band: TrustAnalysisResult["risk_band"]): {
+  headline: string;
+  advice: string;
+  pill: string;
+  image: string;
+  imageAlt: string;
   badgeClass: string;
   textClass: string;
+  barClass: string;
 } {
   switch (band) {
     case "critical":
       return {
-        label: "Critical risk",
-        barClass: "bg-red-500",
-        badgeClass:
-          "border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-300",
+        headline: "Stop — strong warning signs found.",
+        advice:
+          "Do not click links, reply, or share passwords, IDs, private photos, or payment details.",
+        pill: "High risk",
+        image: "/guides/guide-danger.webp",
+        imageAlt: "Friendly shield guide holding up a calm stop gesture",
+        badgeClass: "border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-300",
         textClass: "text-red-600 dark:text-red-400",
+        barClass: "bg-red-500",
       };
     case "elevated":
       return {
-        label: "Elevated risk",
-        barClass: "bg-amber-500",
+        headline: "Hold on — there are clear warning signs.",
+        advice:
+          "Pause before replying. Check this directly with the real company or bank app first.",
+        pill: "Likely risky",
+        image: "/guides/guide-danger.webp",
+        imageAlt: "Friendly shield guide holding up a calm stop gesture",
         badgeClass:
           "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300",
         textClass: "text-amber-700 dark:text-amber-400",
+        barClass: "bg-amber-500",
       };
     case "guarded":
       return {
-        label: "Guarded",
-        barClass: "bg-aegis-gold",
-        badgeClass:
-          "border-aegis-gold/35 bg-aegis-gold/12 text-aegis-gold-soft",
+        headline: "Be careful — double-check this first.",
+        advice:
+          "A few details look unusual or unverified. Confirm with someone you trust before acting.",
+        pill: "Unsure / careful",
+        image: "/guides/guide-caution.webp",
+        imageAlt: "Friendly shield guide inspecting closely with a magnifying glass",
+        badgeClass: "border-aegis-gold/35 bg-aegis-gold/12 text-aegis-gold-soft",
         textClass: "text-aegis-gold",
+        barClass: "bg-aegis-gold",
       };
     default:
       return {
-        label: "Low signal",
-        barClass: "bg-emerald-500",
+        headline: "No obvious warning signs found.",
+        advice:
+          "Still take a quick moment to double-check before sharing logins, documents, or personal info.",
+        pill: "Low signal",
+        image: "/guides/guide-safe.webp",
+        imageAlt: "Friendly shield guide giving a calm thumbs up",
         badgeClass:
           "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
         textClass: "text-emerald-700 dark:text-emerald-400",
+        barClass: "bg-emerald-500",
       };
   }
 }
@@ -133,15 +155,31 @@ function renderHighlightedText(text: string, highlights: TextHighlight[]) {
   return parts.map((p) => <span key={p.key}>{p.node}</span>);
 }
 
+function friendlyBullet(title: string): string {
+  return title
+    .replace("cue (BEC)", "warning sign")
+    .replace("cue", "sign")
+    .replace("Internationalized / Punycode host (homograph risk)", "Link uses look-alike foreign letters")
+    .replace("Deceptive `@` authority syntax in URL", "Link uses '@' to hide the real website")
+    .replace("Direct IP address instead of domain name", "Link uses raw numbers instead of a real site name")
+    .replace("High-risk lure keyword(s) in untrusted domain", "Unknown website name uses prize, refund, or login words")
+    .replace("High-abuse top-level domain", "Unusual website ending often used in scams")
+    .replace("UPI payment request detected (quishing risk)", "This QR/link asks you to pay money — not receive it")
+    .replace("Off-platform / remote-access lure", "Tries to move you to WhatsApp/Telegram or a remote-control app")
+    .replace("Sensitive credential / OTP request", "Asks for a secret code, OTP, PIN, or password")
+    .replace("Unsolicited prize / lucky-draw lure", "Claims you won a prize or asks for bank details")
+    .replace("Unsolicited hiring / no-experience WFH lure", "Promises an easy work-from-home job out of the blue")
+    .replace("Easy remote-task / daily-pay bait", "Offers unrealistic daily pay for simple likes or ratings");
+}
+
 export default function TrustAssistant({
   onSealToVault,
   onExportProof,
-  status,
 }: Props) {
-  const [samples, setSamples] = useState<DemoSample[]>([]);
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
   const [showQr, setShowQr] = useState(false);
+  const [showTechnical, setShowTechnical] = useState(false);
   const [mediaFile, setMediaFile] = useState<{
     name: string;
     mime: string;
@@ -157,19 +195,8 @@ export default function TrustAssistant({
   const [checkedSteps, setCheckedSteps] = useState<Record<string, boolean>>({});
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    void trustApi
-      .samples()
-      .then(setSamples)
-      .catch(() => setSamples([]));
-  }, []);
-
   const hasInput = Boolean(text.trim() || url.trim() || mediaFile);
-  const meta = result
-    ? result.gateway.engineStatus === "degraded"
-      ? { ...bandMeta("guarded"), label: "Incomplete scan" }
-      : bandMeta(result.risk_band)
-    : null;
+  const guide = result ? guideMeta(result.risk_band) : null;
 
   const groupedEvidence = useMemo(() => {
     if (!result) return { observed: [], unverified: [], benign: [] };
@@ -180,22 +207,25 @@ export default function TrustAssistant({
     };
   }, [result]);
 
+  const plainReasons = useMemo(() => {
+    if (!result) return [];
+    const primary = [
+      ...groupedEvidence.observed,
+      ...groupedEvidence.unverified.filter((e) => e.severity !== "info"),
+    ];
+    return primary.slice(0, 4).map((item) => ({
+      id: item.id,
+      title: friendlyBullet(item.title),
+      excerpt: item.excerpt,
+      severity: item.severity,
+    }));
+  }, [result, groupedEvidence]);
+
   const matchedCommunity = useMemo(
     () =>
       (result?.community_matches ?? []).filter((m) => m.matched && m.record),
     [result],
   );
-
-  function loadSample(sample: DemoSample) {
-    setText(sample.text);
-    setUrl(sample.url);
-    setMediaFile(null);
-    setError("");
-    setReportNotice("");
-    setResult(null);
-    setCheckedSteps({});
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -236,6 +266,7 @@ export default function TrustAssistant({
   }) {
     setBusy(true);
     setResult(null);
+    setShowTechnical(false);
     setError("");
     setReportNotice("");
     setShowEla(false);
@@ -296,10 +327,10 @@ export default function TrustAssistant({
         note: `Flagged from Scanner (${result.risk_score}/100).`,
       });
       setReportNotice(
-        `Reported ${rec.defangedIndicator} to Community Lookup (${rec.reportCount} total).`,
+        `Thanks! Reported ${rec.defangedIndicator} so others stay safe (${rec.reportCount} total).`,
       );
     } catch {
-      setReportNotice("Could not submit report to Community Lookup.");
+      setReportNotice("Could not submit report right now.");
     }
   }
 
@@ -311,6 +342,7 @@ export default function TrustAssistant({
     setScannedText("");
     setError("");
     setReportNotice("");
+    setShowTechnical(false);
     setCheckedSteps({});
     setShowEla(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -318,32 +350,21 @@ export default function TrustAssistant({
 
   return (
     <div className="space-y-8">
-      {/* Page header — calm, authoritative, zero eyebrow */}
+      {/* Friendly plain-English header */}
       <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div className="max-w-2xl space-y-2">
+        <div className="max-w-2xl space-y-1.5">
           <h1 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
-            Inspect a message, link, QR code, or screenshot
+            Is this message or link safe?
           </h1>
           <p className="text-sm leading-relaxed text-aegis-secondary">
-            Evaluates phishing, crypto fraud, fake stores, job/task scams, and
-            BEC with highlighted evidence, heuristic uncertainty bounds, and
-            practical next steps.
+            Paste a sketchy SMS, link, job offer, QR code, or screenshot. We’ll
+            tell you in plain English what looks off and what to do next.
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs text-aegis-muted">
-          <span className="ui-pill">
-            ELA {status?.aiEngine.forensicsEnabled ? "ready" : "off"}
-          </span>
-          {status?.aiEngine.llmEnabled && (
-            <span className="ui-pill text-aegis-gold-soft">
-              LLM: {status.aiEngine.llmProvider}
-            </span>
-          )}
-        </div>
+        <AddToChromeButton />
       </header>
 
-      {/* Primary input panel */}
+      {/* Simple input panel */}
       <form
         onSubmit={(event) => void runAnalysis(event)}
         className="ui-panel space-y-5 p-6"
@@ -352,14 +373,14 @@ export default function TrustAssistant({
           <div className="space-y-4 lg:col-span-2">
             <div>
               <label htmlFor="scan-text" className="ui-label">
-                Message, email, offer, or claim
+                Paste the message you received
               </label>
               <textarea
                 id="scan-text"
-                rows={5}
+                rows={4}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
-                placeholder="Paste suspicious text here…"
+                placeholder="Example: Congrats! You won ₹25 lakh, share your bank details…"
                 className="ui-input px-3.5 py-2.5"
               />
             </div>
@@ -367,10 +388,8 @@ export default function TrustAssistant({
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="scan-url" className="ui-label mb-0">
-                  URL or UPI payment link{" "}
-                  <span className="font-normal text-aegis-muted">
-                    (optional)
-                  </span>
+                  Website link or UPI QR{" "}
+                  <span className="font-normal text-aegis-muted">(optional)</span>
                 </label>
                 <button
                   type="button"
@@ -386,7 +405,7 @@ export default function TrustAssistant({
                 type="text"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
-                placeholder="https://example.com/login  or  upi://pay?pa=…"
+                placeholder="https://example.com  or  upi://pay?pa=…"
                 className="ui-input px-3.5 py-2.5 font-mono text-xs"
               />
             </div>
@@ -418,7 +437,7 @@ export default function TrustAssistant({
                     {mediaFile.name}
                   </p>
                   <p className="tabular text-xs text-aegis-muted">
-                    {(mediaFile.size / 1024).toFixed(1)} KB · Click to replace
+                    {(mediaFile.size / 1024).toFixed(1)} KB · Click to change
                   </p>
                 </div>
               ) : (
@@ -430,7 +449,7 @@ export default function TrustAssistant({
                     Choose an image
                   </p>
                   <p className="text-xs text-aegis-muted">
-                    PNG, JPEG, WebP, GIF · up to 5 MB / 16 MP
+                    PNG, JPEG, WebP or GIF · max 5 MB
                   </p>
                 </div>
               )}
@@ -448,77 +467,53 @@ export default function TrustAssistant({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-aegis-border pt-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {samples.length > 0 && (
-              <>
-                <span className="text-xs text-aegis-muted">Examples:</span>
-                {samples.map((sample) => (
-                  <button
-                    key={sample.id}
-                    type="button"
-                    onClick={() => loadSample(sample)}
-                    className="rounded-md border border-aegis-border bg-aegis-well px-2.5 py-1 text-xs text-aegis-secondary transition hover:border-aegis-border-strong hover:text-aegis-text"
-                    title={sample.description}
-                  >
-                    {sample.title}
-                  </button>
-                ))}
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {hasInput && (
-              <button type="button" onClick={resetAll} className="ui-btn-ghost">
-                Clear
-              </button>
-            )}
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-aegis-border pt-4">
+          {hasInput && (
             <button
-              type="submit"
-              disabled={!hasInput || busy}
-              className="ui-btn-primary"
+              type="button"
+              onClick={resetAll}
+              className="ui-btn-ghost"
             >
-              <ScanIcon width={15} height={15} />
-              {busy ? "Analyzing…" : "Run inspection"}
+              Clear
             </button>
-          </div>
+          )}
+          <button
+            type="submit"
+            disabled={!hasInput || busy}
+            className="ui-btn-primary"
+          >
+            <ScanIcon width={15} height={15} />
+            {busy ? "Checking…" : "Run inspection"}
+          </button>
         </div>
       </form>
 
-      {/* Briefing output */}
-      {result && meta && (
+      {/* Friendly guided result view */}
+      {result && guide && (
         <div className="space-y-6">
           {result.gateway.engineStatus === "degraded" && (
             <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
               <AlertTriangleIcon width={16} height={16} className="shrink-0" />
               <span>
-                AI analysis unavailable — showing gateway URL and file-header
-                signals only.
+                Our deep checker is offline right now — we could only check the
+                basic link and file details.
               </span>
             </div>
           )}
 
           {matchedCommunity.length > 0 && (
             <div className="flex items-start gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-800 dark:text-red-200">
-              <ShieldAlertIcon
-                width={18}
-                height={18}
-                className="mt-0.5 shrink-0"
-              />
-              <div className="space-y-1">
-                <p className="font-medium text-red-900 dark:text-red-100">
-                  Community ledger match
+              <ShieldAlertIcon width={18} height={18} className="mt-0.5 shrink-0" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-red-900 dark:text-red-100">
+                  Other users have already reported this
                 </p>
                 {matchedCommunity.map((m) => (
-                  <p
-                    key={m.sha3Hash}
-                    className="text-xs text-red-800 dark:text-red-100/90"
-                  >
+                  <p key={m.sha3Hash} className="text-xs">
                     <code className="font-mono">
                       {m.record?.defangedIndicator}
                     </code>{" "}
-                    — {m.record?.reportCount} report(s). {m.record?.note}
+                    — {m.record?.reportCount} report(s).
                   </p>
                 ))}
               </div>
@@ -535,48 +530,37 @@ export default function TrustAssistant({
             </div>
           )}
 
-          {/* Summary & Risk Gauge */}
-          <section className="ui-panel p-6 md:p-7">
-            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
-              <div className="max-w-2xl space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
-                  >
-                    {meta.label}
-                  </span>
-                  <span className="tabular ui-pill text-aegis-secondary">
-                    Uncertainty: {result.uncertainty.level} (±
-                    {result.uncertainty.margin})
-                  </span>
-                </div>
-                <h2 className="text-xl font-semibold tracking-tight text-aegis-text md:text-2xl">
-                  {result.primary_threat}
-                </h2>
-                <p className="text-sm leading-relaxed text-aegis-text">
-                  {result.summary}
-                </p>
-                <p className="text-sm leading-relaxed text-aegis-secondary">
-                  {result.plain_language_explanation}
-                </p>
+          {/* Hero verdict with Aegis Buddy cartoon guide */}
+          <section className="ui-panel p-6 md:p-8">
+            <div className="flex flex-col items-center gap-6 md:flex-row md:items-center">
+              <div className="shrink-0 rounded-2xl border border-aegis-border bg-white p-2 shadow-sm">
+                <img
+                  src={guide.image}
+                  alt={guide.imageAlt}
+                  className="h-32 w-32 object-contain md:h-36 md:w-36"
+                />
               </div>
 
-              <div className="flex shrink-0 flex-col items-start gap-3 lg:items-end">
-                <div className="flex items-baseline gap-1.5">
+              <div className="flex-1 space-y-2.5 text-center md:text-left">
+                <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
                   <span
-                    className={`tabular font-mono text-4xl font-semibold ${meta.textClass}`}
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${guide.badgeClass}`}
                   >
-                    {result.risk_score}
+                    {guide.pill}
                   </span>
-                  <span className="tabular text-sm text-aegis-muted">
-                    / 100
-                  </span>
+                  {result.primary_archetype && (
+                    <span className="ui-pill">{result.primary_threat}</span>
+                  )}
                 </div>
-                <p className="tabular text-xs text-aegis-muted">
-                  Heuristic range {result.uncertainty.confidence_low}–
-                  {result.uncertainty.confidence_high}
+
+                <h2 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-[26px]">
+                  {guide.headline}
+                </h2>
+                <p className="max-w-xl text-sm leading-relaxed text-aegis-secondary md:text-[15px]">
+                  {guide.advice}
                 </p>
-                <div className="flex flex-wrap gap-2">
+
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2 md:justify-start">
                   <button
                     type="button"
                     onClick={() => onExportProof(result)}
@@ -594,79 +578,39 @@ export default function TrustAssistant({
                     <ArrowRightIcon width={14} height={14} />
                   </button>
                 </div>
-                {(result.url_signals.length > 0 ||
-                  (result.upi_signals && result.upi_signals.length > 0)) && (
-                  <button
-                    type="button"
-                    onClick={() => void flagToCommunity()}
-                    className="text-xs text-aegis-muted underline hover:text-aegis-gold-soft"
+              </div>
+
+              <div className="flex shrink-0 flex-col items-center md:items-end">
+                <div className="flex items-baseline gap-1">
+                  <span
+                    className={`tabular font-mono text-4xl font-semibold ${guide.textClass}`}
                   >
-                    Report indicator to Community Lookup
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Confidence interval bar */}
-            <div className="mt-7">
-              <div className="mb-1.5 flex justify-between text-xs text-aegis-muted">
-                <span>Low signal</span>
-                <span>Guarded</span>
-                <span>Critical</span>
-              </div>
-              <div className="relative h-2.5 overflow-hidden rounded-full bg-aegis-well">
-                <div
-                  className="absolute top-0 h-full rounded-full bg-aegis-gold/25"
-                  style={{
-                    left: `${result.uncertainty.confidence_low}%`,
-                    width: `${Math.max(2, result.uncertainty.confidence_high - result.uncertainty.confidence_low)}%`,
-                  }}
-                />
-                <div
-                  className={`absolute top-0 h-full w-1.5 rounded-full ${meta.barClass}`}
-                  style={{ left: `calc(${result.risk_score}% - 3px)` }}
-                />
-              </div>
-            </div>
-
-            {/* Top-5 archetype breakdown as clean horizontal ledger rows */}
-            {result.scam_archetypes && result.scam_archetypes.length > 0 && (
-              <div className="mt-7 border-t border-aegis-border pt-6">
-                <h3 className="mb-3 text-sm font-medium text-aegis-text">
-                  Scam category scores
-                </h3>
-                <div className="grid gap-x-8 gap-y-3 md:grid-cols-2">
-                  {result.scam_archetypes.map((arch) => (
-                    <div key={arch.key} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span
-                          className={
-                            arch.key === result.primary_archetype &&
-                            arch.score >= 18
-                              ? "font-medium text-aegis-gold-soft"
-                              : "text-aegis-secondary"
-                          }
-                        >
-                          {arch.label}
-                        </span>
-                        <span className="tabular font-mono text-aegis-text">
-                          {arch.score}
-                        </span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-aegis-well">
-                        <div
-                          className="h-full rounded-full bg-aegis-gold transition-all duration-200"
-                          style={{ width: `${arch.score}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    {result.risk_score}
+                  </span>
+                  <span className="tabular text-sm text-aegis-muted">/ 100</span>
+                </div>
+                <p className="tabular mt-0.5 text-xs text-aegis-muted">
+                  Heuristic range {result.uncertainty.confidence_low}–
+                  {result.uncertainty.confidence_high}
+                </p>
+                <div className="relative mt-2.5 h-2 w-32 overflow-hidden rounded-full bg-aegis-well">
+                  <div
+                    className="absolute top-0 h-full rounded-full bg-aegis-gold/30"
+                    style={{
+                      left: `${result.uncertainty.confidence_low}%`,
+                      width: `${Math.max(4, result.uncertainty.confidence_high - result.uncertainty.confidence_low)}%`,
+                    }}
+                  />
+                  <div
+                    className={`absolute top-0 h-full w-1.5 rounded-full ${guide.barClass}`}
+                    style={{ left: `calc(${result.risk_score}% - 3px)` }}
+                  />
                 </div>
               </div>
-            )}
+            </div>
           </section>
 
-          {/* UPI payment alert */}
+          {/* UPI golden rule alert — plain and impossible to miss */}
           {result.upi_signals && result.upi_signals.length > 0 && (
             <section className="rounded-xl border border-red-500/35 bg-red-500/10 p-5">
               <div className="flex items-start gap-3">
@@ -675,44 +619,127 @@ export default function TrustAssistant({
                   height={18}
                   className="mt-0.5 shrink-0 text-red-700 dark:text-red-300"
                 />
-                <div className="flex-1 space-y-2">
+                <div className="space-y-1">
                   <h3 className="text-sm font-semibold text-red-900 dark:text-red-100">
-                    UPI payment intent detected
+                    Golden rule: never enter your UPI PIN to receive money
                   </h3>
                   <p className="text-xs leading-relaxed text-red-800 dark:text-red-100/85">
-                    Entering a UPI PIN or scanning a payment QR always sends
-                    money out — it is never required to receive a refund or
-                    cashback.
+                    This QR/link tries to send money out
+                    {result.upi_signals[0]?.amount
+                      ? ` (₹${result.upi_signals[0].amount})`
+                      : ""}{" "}
+                    to{" "}
+                    <code className="font-mono font-semibold">
+                      {result.upi_signals[0]?.payee_address ?? "an unknown account"}
+                    </code>
+                    . Refunds and cashback never ask you to scan a QR code.
                   </p>
-                  <div className="grid gap-3 pt-1 md:grid-cols-2">
-                    {result.upi_signals.map((u) => (
-                      <div
-                        key={u.raw}
-                        className="rounded-lg border border-red-500/25 bg-aegis-well p-3 font-mono text-xs text-aegis-text"
-                      >
-                        <p>Payee: {u.payee_name ?? "—"}</p>
-                        <p>UPI ID: {u.payee_address ?? "—"}</p>
-                        <p className="tabular">
-                          Amount: {u.amount ? `₹${u.amount}` : "Open"}
-                        </p>
-                        {u.note && <p>Note: {u.note}</p>}
-                      </div>
-                    ))}
-                  </div>
                 </div>
               </div>
             </section>
           )}
+
+          {/* Side-by-side simple guidance: Why + What to do now */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="ui-panel p-6">
+              <h3 className="text-base font-semibold text-aegis-text">
+                What stood out
+              </h3>
+              {plainReasons.length === 0 ? (
+                <p className="mt-3 text-sm leading-relaxed text-aegis-secondary">
+                  Nothing strongly suspicious showed up in our checks. If this
+                  came from a stranger asking for money, logins, or favors,
+                  still verify it using an official number or app.
+                </p>
+              ) : (
+                <ul className="mt-4 divide-y divide-aegis-border">
+                  {plainReasons.map((reason) => (
+                    <li key={reason.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="text-sm font-medium text-aegis-text">
+                          {reason.title}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded border px-2 py-0.5 text-[11px] font-medium capitalize ${severityPill(reason.severity)}`}
+                        >
+                          {reason.severity}
+                        </span>
+                      </div>
+                      {reason.excerpt && (
+                        <p className="truncate font-mono text-xs text-aegis-muted">
+                          “{reason.excerpt}”
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {(result.url_signals.length > 0 ||
+                (result.upi_signals && result.upi_signals.length > 0)) && (
+                <button
+                  type="button"
+                  onClick={() => void flagToCommunity()}
+                  className="mt-5 cursor-pointer text-xs font-medium text-aegis-gold underline hover:text-aegis-gold-soft"
+                >
+                  Warn others — report this link or UPI ID
+                </button>
+              )}
+            </section>
+
+            <section className="ui-panel p-6">
+              <h3 className="text-base font-semibold text-aegis-text">
+                What to do now
+              </h3>
+              <div className="mt-3 divide-y divide-aegis-border">
+                {result.next_steps.slice(0, 4).map((step) => {
+                  const checked = Boolean(checkedSteps[step.id]);
+                  return (
+                    <label
+                      key={step.id}
+                      className="flex cursor-pointer items-start gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setCheckedSteps((prev) => ({
+                            ...prev,
+                            [step.id]: !prev[step.id],
+                          }))
+                        }
+                        className="mt-1 h-4 w-4 shrink-0 rounded accent-[#e8c15a]"
+                      />
+                      <div>
+                        <p
+                          className={`text-sm font-medium ${
+                            checked
+                              ? "text-aegis-muted line-through"
+                              : "text-aegis-text"
+                          }`}
+                        >
+                          {step.title}
+                        </p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-aegis-secondary">
+                          {step.detail}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
 
           {/* Highlighted message */}
           {scannedText.trim() && result.highlights.length > 0 && (
             <section className="ui-panel p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-aegis-text">
-                  Highlighted evidence
+                  Words to watch out for
                 </h3>
                 <span className="text-xs text-aegis-muted">
-                  Hover any marked phrase for details
+                  Hover any highlighted part for why
                 </span>
               </div>
               <p className="max-w-prose whitespace-pre-wrap rounded-lg border border-aegis-border bg-aegis-well p-4 text-sm leading-7 text-aegis-text">
@@ -721,255 +748,205 @@ export default function TrustAssistant({
             </section>
           )}
 
-          {/* Observed vs Uncertain — single flattened panel split by hairline */}
-          <section className="ui-panel grid divide-y divide-aegis-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-            <div className="p-6">
-              <h3 className="text-sm font-semibold text-aegis-text">
-                Observed signals ({groupedEvidence.observed.length})
-              </h3>
-              <ul className="mt-2.5 space-y-1 text-xs leading-relaxed text-aegis-secondary">
-                {result.uncertainty.what_we_know.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <div className="mt-5 divide-y divide-aegis-border border-t border-aegis-border">
-                {groupedEvidence.observed.length === 0 ? (
-                  <p className="py-4 text-sm text-aegis-muted">
-                    No concrete red flags matched.
-                  </p>
-                ) : (
-                  groupedEvidence.observed.map((item) => (
-                    <article key={item.id} className="space-y-1.5 py-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-sm font-medium text-aegis-text">
-                          {item.title}
-                        </h4>
-                        <span
-                          className={`rounded border px-2 py-0.5 text-[11px] font-medium capitalize ${severityPill(item.severity)}`}
-                        >
-                          {item.severity}
-                        </span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-aegis-secondary">
-                        {item.detail}
-                      </p>
-                      {item.excerpt && (
-                        <p className="truncate font-mono text-xs text-aegis-gold-soft">
-                          {item.excerpt}
-                        </p>
-                      )}
-                      <p className="text-[11px] text-aegis-muted">
-                        {item.source}
-                      </p>
-                    </article>
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div className="p-6">
-              <h3 className="text-sm font-semibold text-aegis-text">
-                Uncertain &amp; unverified ({groupedEvidence.unverified.length})
-              </h3>
-              <ul className="mt-2.5 space-y-1 text-xs leading-relaxed text-aegis-secondary">
-                {result.uncertainty.what_is_uncertain.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <div className="mt-5 divide-y divide-aegis-border border-t border-aegis-border">
-                {groupedEvidence.unverified.map((item) => (
-                  <article key={item.id} className="space-y-1.5 py-4">
-                    <div className="flex items-center gap-2">
-                      <HelpCircleIcon
-                        width={14}
-                        height={14}
-                        className="shrink-0 text-sky-600 dark:text-sky-400"
-                      />
-                      <h4 className="text-sm font-medium text-sky-900 dark:text-sky-100">
-                        {item.title}
-                      </h4>
-                    </div>
-                    <p className="text-xs leading-relaxed text-aegis-secondary">
-                      {item.detail}
-                    </p>
-                  </article>
-                ))}
-                {groupedEvidence.benign.map((item) => (
-                  <article key={item.id} className="space-y-1.5 py-4">
-                    <div className="flex items-center gap-2">
-                      <CheckCircleIcon
-                        width={14}
-                        height={14}
-                        className="shrink-0 text-emerald-700 dark:text-emerald-400"
-                      />
-                      <h4 className="text-sm font-medium text-emerald-800 dark:text-emerald-200">
-                        {item.title}
-                      </h4>
-                    </div>
-                    <p className="text-xs leading-relaxed text-aegis-secondary">
-                      {item.detail}
-                    </p>
-                  </article>
-                ))}
-              </div>
-              <div className="mt-4 border-t border-aegis-border pt-4">
-                <p className="text-xs font-medium text-aegis-muted">
-                  Method limitations
+          {/* Progressive disclosure: full technical forensics */}
+          <div className="ui-panel overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowTechnical((prev) => !prev)}
+              aria-expanded={showTechnical}
+              className="flex w-full cursor-pointer items-center justify-between gap-3 px-6 py-4 text-left transition hover:bg-aegis-panel-2"
+            >
+              <div>
+                <p className="text-sm font-semibold text-aegis-text">
+                  {showTechnical
+                    ? "Hide technical details"
+                    : "Show technical details"}
                 </p>
-                <ul className="mt-1.5 space-y-1 text-xs leading-relaxed text-aegis-muted">
-                  {result.uncertainty.limitations.map((lim) => (
-                    <li key={lim}>{lim}</li>
-                  ))}
-                </ul>
+                <p className="text-xs text-aegis-muted">
+                  Scam category scores, link breakdown, photo checks, and scan
+                  limitations
+                </p>
               </div>
-            </div>
-          </section>
+              <ChevronDownIcon
+                width={18}
+                height={18}
+                className={`shrink-0 text-aegis-muted transition-transform duration-200 ${
+                  showTechnical ? "rotate-180" : ""
+                }`}
+              />
+            </button>
 
-          {/* URL Anatomy X-Ray + Media Forensics */}
-          {(result.url_signals.length > 0 || result.media_signal) && (
-            <div className="grid gap-6 lg:grid-cols-2">
-              {result.url_signals.length > 0 && (
-                <section className="ui-panel p-6">
-                  <h3 className="mb-4 text-sm font-semibold text-aegis-text">
-                    Link anatomy
-                  </h3>
-                  <div className="divide-y divide-aegis-border">
-                    {result.url_signals.map((u) => (
-                      <UrlAnatomyXRay key={u.original} signal={u} />
-                    ))}
+            {showTechnical && (
+              <div className="space-y-6 border-t border-aegis-border p-6">
+                {result.scam_archetypes && result.scam_archetypes.length > 0 && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-semibold text-aegis-text">
+                      Scam category scores
+                    </h4>
+                    <div className="grid gap-x-8 gap-y-3 md:grid-cols-2">
+                      {result.scam_archetypes.map((arch) => (
+                        <div key={arch.key} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span
+                              className={
+                                arch.key === result.primary_archetype &&
+                                arch.score >= 18
+                                  ? "font-medium text-aegis-gold-soft"
+                                  : "text-aegis-secondary"
+                              }
+                            >
+                              {arch.label}
+                            </span>
+                            <span className="tabular font-mono text-aegis-text">
+                              {arch.score}
+                            </span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-aegis-well">
+                            <div
+                              className="h-full rounded-full bg-aegis-gold"
+                              style={{ width: `${arch.score}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </section>
-              )}
+                )}
 
-              {result.media_signal && (
-                <section className="ui-panel p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-aegis-text">
-                      Media forensics
-                    </h3>
-                    {result.media_forensics.ela_preview_data_url && (
-                      <button
-                        type="button"
-                        onClick={() => setShowEla((prev) => !prev)}
-                        className="ui-btn-secondary py-1 text-xs"
-                      >
-                        {showEla ? "Show original" : "Show ELA map"}
-                      </button>
+                {result.url_signals.length > 0 && (
+                  <div className="border-t border-aegis-border pt-6">
+                    <h4 className="mb-3 text-sm font-semibold text-aegis-text">
+                      Link anatomy
+                    </h4>
+                    <div className="divide-y divide-aegis-border">
+                      {result.url_signals.map((u) => (
+                        <UrlAnatomyXRay key={u.original} signal={u} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {result.media_signal && (
+                  <div className="border-t border-aegis-border pt-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-sm font-semibold text-aegis-text">
+                        Photo &amp; metadata check
+                      </h4>
+                      {result.media_forensics.ela_preview_data_url && (
+                        <button
+                          type="button"
+                          onClick={() => setShowEla((prev) => !prev)}
+                          className="ui-btn-secondary py-1 text-xs"
+                        >
+                          {showEla ? "Show original" : "Show edit heatmap"}
+                        </button>
+                      )}
+                    </div>
+                    <dl className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                      <div>
+                        <dt className="text-aegis-muted">File</dt>
+                        <dd className="truncate text-aegis-text">
+                          {result.media_signal.file_name ?? "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-aegis-muted">Type</dt>
+                        <dd className="font-mono text-aegis-text">
+                          {result.media_signal.detected_mime ?? "unknown"}
+                          {result.media_signal.mime_mismatch ? " (mismatch)" : ""}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-aegis-muted">Size</dt>
+                        <dd className="tabular text-aegis-text">
+                          {result.media_forensics.dimensions ?? "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-aegis-muted">Camera info</dt>
+                        <dd className="text-aegis-text">
+                          {result.media_signal.has_exif ? "Present" : "Missing"}
+                        </dd>
+                      </div>
+                    </dl>
+                    {(showEla
+                      ? result.media_forensics.ela_preview_data_url
+                      : mediaFile?.dataUrl) && (
+                      <div className="mt-4 overflow-hidden rounded-lg border border-aegis-border bg-black p-2">
+                        <img
+                          src={
+                            showEla && result.media_forensics.ela_preview_data_url
+                              ? result.media_forensics.ela_preview_data_url
+                              : mediaFile?.dataUrl
+                          }
+                          alt={
+                            showEla
+                              ? "Photo edit comparison preview"
+                              : "Uploaded image"
+                          }
+                          className="mx-auto max-h-56 object-contain"
+                        />
+                      </div>
+                    )}
+                    {result.media_forensics.ela_assessment && (
+                      <p className="mt-3 text-xs text-aegis-secondary">
+                        {result.media_forensics.ela_assessment}
+                      </p>
                     )}
                   </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                    <div>
-                      <dt className="text-aegis-muted">File</dt>
-                      <dd className="truncate text-aegis-text">
-                        {result.media_signal.file_name ?? "—"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-aegis-muted">MIME</dt>
-                      <dd className="font-mono text-aegis-text">
-                        {result.media_signal.detected_mime ?? "unknown"}
-                        {result.media_signal.mime_mismatch ? " (mismatch)" : ""}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-aegis-muted">Dimensions</dt>
-                      <dd className="tabular text-aegis-text">
-                        {result.media_forensics.dimensions ??
-                          (result.media_signal.width &&
-                          result.media_signal.height
-                            ? `${result.media_signal.width}×${result.media_signal.height}`
-                            : "—")}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-aegis-muted">EXIF</dt>
-                      <dd className="text-aegis-text">
-                        {result.media_signal.has_exif ? "Present" : "Missing"}
-                      </dd>
-                    </div>
-                  </dl>
-                  {result.media_signal.sha3_256 && (
-                    <p className="mt-3 truncate font-mono text-[11px] text-aegis-muted">
-                      SHA3-256: {result.media_signal.sha3_256}
-                    </p>
-                  )}
-                  {(showEla
-                    ? result.media_forensics.ela_preview_data_url
-                    : mediaFile?.dataUrl) && (
-                    <div className="mt-4 overflow-hidden rounded-lg border border-aegis-border bg-black p-2">
-                      <img
-                        src={
-                          showEla && result.media_forensics.ela_preview_data_url
-                            ? result.media_forensics.ela_preview_data_url
-                            : mediaFile?.dataUrl
-                        }
-                        alt={
-                          showEla
-                            ? "Error Level Analysis residual preview"
-                            : "Uploaded image"
-                        }
-                        className="mx-auto max-h-56 object-contain"
-                      />
-                    </div>
-                  )}
-                  {result.media_forensics.ela_assessment && (
-                    <p className="mt-3 text-xs leading-relaxed text-aegis-secondary">
-                      {result.media_forensics.ela_assessment}
-                    </p>
-                  )}
-                </section>
-              )}
-            </div>
-          )}
+                )}
 
-          {/* Actionable next steps — clean checklist rows */}
-          <section className="ui-panel p-6">
-            <h3 className="text-sm font-semibold text-aegis-text">
-              Next steps
-            </h3>
-            <div className="mt-3 divide-y divide-aegis-border border-t border-aegis-border">
-              {result.next_steps.map((step) => {
-                const checked = Boolean(checkedSteps[step.id]);
-                return (
-                  <label
-                    key={step.id}
-                    className="flex cursor-pointer items-start gap-3 py-3.5 transition hover:bg-aegis-panel-2"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setCheckedSteps((prev) => ({
-                          ...prev,
-                          [step.id]: !prev[step.id],
-                        }))
-                      }
-                      className="mt-1 h-4 w-4 shrink-0 rounded accent-[#e8c15a]"
-                    />
-                    <div className="flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`text-sm font-medium ${
-                            checked
-                              ? "text-aegis-muted line-through"
-                              : "text-aegis-text"
-                          }`}
-                        >
-                          {step.title}
-                        </span>
-                        <span className="text-xs capitalize text-aegis-muted">
-                          {step.priority}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs leading-relaxed text-aegis-secondary">
-                        {step.detail}
-                      </p>
+                <div className="grid gap-6 border-t border-aegis-border pt-6 md:grid-cols-2">
+                  <div>
+                    <h4 className="text-sm font-semibold text-aegis-text">
+                      All observed signals ({groupedEvidence.observed.length})
+                    </h4>
+                    <div className="mt-3 space-y-2.5 text-xs">
+                      {groupedEvidence.observed.map((item) => (
+                        <div key={item.id} className="space-y-0.5">
+                          <p className="font-medium text-aegis-text">
+                            {item.title}
+                          </p>
+                          <p className="text-aegis-secondary">{item.detail}</p>
+                        </div>
+                      ))}
+                      {groupedEvidence.observed.length === 0 && (
+                        <p className="text-aegis-muted">None matched.</p>
+                      )}
                     </div>
-                  </label>
-                );
-              })}
-            </div>
-          </section>
+                  </div>
+
+                  <div>
+                    <h4 className="text-sm font-semibold text-aegis-text">
+                      Uncertain cues &amp; limits ({groupedEvidence.unverified.length})
+                    </h4>
+                    <div className="mt-3 space-y-2.5 text-xs">
+                      {groupedEvidence.unverified.map((item) => (
+                        <div key={item.id} className="flex gap-2">
+                          <HelpCircleIcon
+                            width={14}
+                            height={14}
+                            className="mt-0.5 shrink-0 text-sky-600 dark:text-sky-400"
+                          />
+                          <div>
+                            <p className="font-medium text-aegis-text">
+                              {item.title}
+                            </p>
+                            <p className="text-aegis-secondary">{item.detail}</p>
+                          </div>
+                        </div>
+                      ))}
+                      <ul className="space-y-1 border-t border-aegis-border pt-3 text-aegis-muted">
+                        {result.uncertainty.limitations.map((lim) => (
+                          <li key={lim}>{lim}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

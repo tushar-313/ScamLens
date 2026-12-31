@@ -3,7 +3,7 @@ import { CheckCircleIcon, LockIcon } from "../../components/Icons";
 import type { KeyBundle } from "../../lib/crypto/format";
 import { generateKeyBundle } from "../../lib/crypto/foundation";
 import type { AccountSession } from "../../services/auth";
-import type { TrustAnalysisResult, TrustStatus } from "../../services/trust";
+import type { TrustAnalysisResult } from "../../services/trust";
 import {
   decryptVaultPayload,
   encryptVaultPayload,
@@ -23,7 +23,6 @@ interface Props {
   draft: { title: string; body: string } | null;
   proofSource?: TrustAnalysisResult | null;
   onClearDraft: () => void;
-  status: TrustStatus | null;
 }
 
 interface SandboxResult {
@@ -39,7 +38,6 @@ export default function VaultPanel({
   draft,
   proofSource,
   onClearDraft,
-  status,
 }: Props) {
   const [session, setSession] = useState<AccountSession | null>(null);
   const [keySet, setKeySet] = useState<VaultKeySetDto | null>(null);
@@ -112,7 +110,7 @@ export default function VaultPanel({
       setWordA("");
       setWordB("");
     } catch {
-      setVaultNotice("Could not generate post-quantum keys in this browser.");
+      setVaultNotice("Could not create private keys in this browser.");
     } finally {
       setBusy(false);
     }
@@ -140,9 +138,7 @@ export default function VaultPanel({
       setBundle(pendingSetup.bundle);
       setSession({ ...session, state: "key-setup-complete" });
       setPendingSetup(null);
-      setVaultNotice(
-        "Keyset registered (ML-KEM-768 + ML-DSA-65). Vault unlocked in memory.",
-      );
+      setVaultNotice("Vault keys saved and unlocked in your browser.");
     } catch (err) {
       setVaultNotice(
         err instanceof VaultApiError ? err.message : "Key registration failed.",
@@ -252,10 +248,10 @@ export default function VaultPanel({
       const userId = crypto.randomUUID();
       const keySetId = crypto.randomUUID();
       const payload: DecryptedVaultRecord = {
-        title: title.trim() || "PQC verification record",
+        title: title.trim() || "Saved evidence report",
         body:
           body.trim() ||
-          "Client-side ML-KEM-768 + AES-256-GCM encrypted and ML-DSA-65 signed record.",
+          "Locked privately in your browser with a tamper-evident seal.",
         kind: "evidence-report",
         savedAt: new Date().toISOString(),
       };
@@ -286,40 +282,14 @@ export default function VaultPanel({
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div className="max-w-2xl space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
-            Post-quantum evidence vault
-          </h1>
-          <p className="text-sm leading-relaxed text-aegis-secondary">
-            Encrypt reports and notes client-side with{" "}
-            <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
-              ML-KEM-768
-            </code>
-            ,{" "}
-            <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
-              AES-256-GCM
-            </code>
-            , and{" "}
-            <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
-              ML-DSA-65
-            </code>{" "}
-            signatures.
-          </p>
-        </div>
-
-        <span className="ui-pill">
-          <span
-            className={`h-2 w-2 rounded-full ${
-              status?.databaseConnected ? "bg-emerald-400" : "bg-amber-400"
-            }`}
-          />
-          <span className="text-aegis-secondary">
-            {status?.databaseConnected
-              ? "PostgreSQL connected"
-              : "Database offline (local mode)"}
-          </span>
-        </span>
+      <header className="max-w-2xl space-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-aegis-text md:text-3xl">
+          Private evidence vault
+        </h1>
+        <p className="text-sm leading-relaxed text-aegis-secondary">
+          Lock reports and notes privately on your device with a tamper-evident
+          seal — nobody else can read or alter them.
+        </p>
       </header>
 
       {draft && (
@@ -343,12 +313,11 @@ export default function VaultPanel({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-xl space-y-1">
             <h2 className="text-base font-semibold text-aegis-text">
-              Local round-trip encryption check
+              Try locking a report on your device
             </h2>
             <p className="text-xs leading-relaxed text-aegis-secondary">
-              Generates ephemeral ML-KEM-768 and ML-DSA-65 keys in memory,
-              encrypts and signs a record envelope, verifies the signature, and
-              decrypts it back — no database required.
+              Creates a temporary private key, locks and seals a note in your
+              browser, checks the seal, and unlocks it right back.
             </p>
           </div>
           <button
@@ -358,7 +327,7 @@ export default function VaultPanel({
             className="ui-btn-secondary"
           >
             <LockIcon width={14} height={14} />
-            {sandboxBusy ? "Running…" : "Run PQC round-trip"}
+            {sandboxBusy ? "Running…" : "Test lock & unlock"}
           </button>
         </div>
 
@@ -370,26 +339,26 @@ export default function VaultPanel({
           <div className="mt-5 grid gap-6 border-t border-aegis-border pt-5 md:grid-cols-2">
             <div className="space-y-2">
               <p className="text-xs font-medium text-aegis-muted">
-                Ciphertext stored on server
+                Locked data (unreadable on server)
               </p>
               <p className="break-all font-mono text-xs leading-relaxed text-aegis-secondary">
                 {sandboxResult.envelopePreview}…
               </p>
               <dl className="tabular grid grid-cols-2 gap-2 pt-2 text-xs">
                 <div>
-                  <dt className="text-aegis-muted">Envelope</dt>
+                  <dt className="text-aegis-muted">Sealed file</dt>
                   <dd className="font-mono text-aegis-text">
                     {sandboxResult.envelopeBytes} B
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-aegis-muted">KEM ciphertext</dt>
+                  <dt className="text-aegis-muted">Lock token</dt>
                   <dd className="font-mono text-aegis-text">
                     {sandboxResult.kemCiphertextBytes} B
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-aegis-muted">ML-DSA signature</dt>
+                  <dt className="text-aegis-muted">Digital seal</dt>
                   <dd className="font-mono text-aegis-text">
                     {sandboxResult.signatureBytes} B
                   </dd>
@@ -402,9 +371,6 @@ export default function VaultPanel({
                   </dd>
                 </div>
               </dl>
-              <p className="truncate font-mono text-[11px] text-aegis-muted">
-                SHA3-256: {sandboxResult.fingerprintHex}
-              </p>
             </div>
 
             <div className="space-y-2 border-t border-aegis-border pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
@@ -440,16 +406,14 @@ export default function VaultPanel({
 
           {!session && (
             <p className="mt-3 text-sm leading-relaxed text-aegis-secondary">
-              Sign in (requires PostgreSQL) to register a persistent PQC keyset
-              and save encrypted records across sessions.
+              Sign in to keep your locked reports saved across visits.
             </p>
           )}
 
           {session && session.state === "registered" && !pendingSetup && (
             <div className="mt-4 space-y-3">
               <p className="text-sm text-aegis-secondary">
-                Generate your post-quantum identity keys and a 24-word BIP-39
-                recovery phrase.
+                Create your private vault key and a 24-word recovery phrase.
               </p>
               <button
                 type="button"

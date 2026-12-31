@@ -20,11 +20,12 @@ header {
   border-bottom: 1px solid #26241f;
 }
 
-.gold-bar {
-  width: 5px;
-  height: 30px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #f3c95b 0%, #9b7313 100%);
+.brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  object-fit: cover;
+  flex-shrink: 0;
 }
 
 h1 {

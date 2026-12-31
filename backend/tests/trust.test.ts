@@ -30,6 +30,20 @@ test("analyzeUrlSignals flags lookalike, suspicious TLD, HTTP, and credential pa
   assert.equal(signal.rdap_status, "skipped");
 });
 
+test("analyzeUrlSignals flags refund/reward keywords on untrusted host but skips trusted domains", async () => {
+  const [risky, trusted] = await analyzeUrlSignals(
+    ["http://upi-refund-process.example", "https://www.amazon.in/rewards"],
+    { enableRdap: false },
+  );
+  assert.ok(risky);
+  assert.ok(risky.flags.includes("host_lure_keywords"));
+  assert.ok(risky.flags.includes("host_lure_upi"));
+  assert.ok(risky.flags.includes("host_lure_refund"));
+  assert.ok(trusted);
+  assert.equal(trusted.flags.includes("host_lure_keywords"), false);
+  assert.equal(trusted.suspicious_path_terms.length, 0);
+});
+
 test("extractMediaSignal detects MIME mismatch and AI marker metadata", () => {
   const fakePng = Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

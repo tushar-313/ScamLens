@@ -51,7 +51,9 @@ TEXT_RULES: List[PatternRule] = [
         explanation="Time pressure is designed to push you to act before verifying independently.",
         pattern=re.compile(
             r"\b(act now|urgent(?:ly)?|immediately|within \d+\s*(?:min(?:ute)?s?|hrs?|hours?)|"
-            r"last warning|final notice|account (?:will be |has been )?(?:suspended|blocked|closed|frozen|deactivated)|"
+            r"expires?\s+in\s+\d+\s*(?:min(?:ute)?s?|hrs?|hours?|days?)|"
+            r"last warning|final notice|action required|deadline today|respond asap|"
+            r"account (?:will be |has been )?(?:suspended|blocked|closed|frozen|deactivated)|"
             r"expires? today|limited time|before midnight|right away)\b",
             re.IGNORECASE,
         ),
@@ -66,7 +68,8 @@ TEXT_RULES: List[PatternRule] = [
         explanation="Legitimate banks, agencies, and apps never ask for OTPs, PINs, passwords, or recovery phrases via messages.",
         pattern=re.compile(
             r"\b(otp|one[- ]time password|pin\b|cvv|password|passcode|seed phrase|recovery phrase|"
-            r"24[- ]word|12[- ]word|private key|share (?:the |your )?code|verify your (?:account|kyc|identity|card))\b",
+            r"24[- ]word|12[- ]word|private key|share (?:the |your )?code|send (?:me |us )?(?:the |your )?code|"
+            r"enter (?:your )?(?:otp|pin|password|cvv)|verify your (?:account|kyc|identity|card))\b",
             re.IGNORECASE,
         ),
     ),
@@ -104,11 +107,13 @@ TEXT_RULES: List[PatternRule] = [
         category="phishing",
         archetype="phishing_impersonation",
         severity="medium",
-        weight=15,
+        weight=18,
         label="Off-platform / remote-access lure",
         explanation="Moving to Telegram/WhatsApp or installing remote-access apps bypasses platform fraud protections.",
         pattern=re.compile(
-            r"\b(dm me on|message (?:us |me )?on (?:whatsapp|telegram)|join (?:our |this )?telegram|"
+            r"\b(dm me on|text us on|ping (?:us|me) on|"
+            r"(?:contact|message|reach out(?: to)?|connect with|chat with)\s+(?:[a-z]+\s+){0,4}(?:on|via)\s+(?:whatsapp|telegram)|"
+            r"join (?:our |this )?(?:whatsapp|telegram)(?:\s+(?:group|channel))?|"
             r"click (?:the |this )?link below|tap here to claim|open this attachment|"
             r"install (?:anydesk|teamviewer|rustdesk|apk)|scan (?:this |the )?qr)\b",
             re.IGNORECASE,
@@ -124,8 +129,9 @@ TEXT_RULES: List[PatternRule] = [
         label="Guaranteed-return / pump lure",
         explanation="No legitimate investment, trading desk, or crypto pool can promise risk-free or doubled returns.",
         pattern=re.compile(
-            r"\b(guaranteed (?:return|profit|income|roi)|double your money|risk[- ]free (?:profit|trading|return)|"
-            r"\d{2,4}%\s*(?:daily|weekly|monthly)\s*(?:return|profit|roi)|10x|100x|"
+            r"\b((?:guaranteed|assured|fixed)\s+(?:daily\s+|weekly\s+|monthly\s+)?(?:return|profit|income|roi)s?|"
+            r"double your (?:money|investment|capital|crypto)|(?:risk[- ]free|zero[- ]risk)\s+(?:profit|trading|return|income)|"
+            r"(?:earn\s+)?\d{1,4}%\s*(?:daily|weekly|monthly)(?:\s*(?:return|profit|roi))?|10x|100x|"
             r"passive income guaranteed|insider (?:tip|signal)s?|vip trading (?:group|desk|signals?)|"
             r"copy[- ]trading profit|withdrawal (?:tax|unlock|clearance) fee)\b",
             re.IGNORECASE,
@@ -154,11 +160,12 @@ TEXT_RULES: List[PatternRule] = [
         severity="high",
         weight=24,
         label="Extreme discount / fake storefront lure",
-        explanation="Copycat shops hook buyers with unreal discounts (80–95% off) and fake countdown pressure.",
+        explanation="Copycat shops hook buyers with unreal discounts (70–99% off) and fake countdown pressure.",
         pattern=re.compile(
-            r"\b((?:7[5-9]|8\d|9\d)%\s*off|clearance sale\s*[-–]?\s*today only|iphone\s*(?:15|16|17)\s*(?:for|at)\s*(?:₹|rs\.?|\$)\s*\d{2,4}|"
-            r"only \d+ left in stock|factory direct loot|mystery box guaranteed|flash loot|"
-            r"cod (?:not available|disabled)|prepaid only|no returns? (?:or )?refunds?)\b",
+            r"\b((?:flat\s+)?(?:7\d|8\d|9\d)%\s*off|clearance sale\s*[-–]?\s*today only|"
+            r"iphone\s*(?:14|15|16|17)\s*(?:for|at)\s*(?:₹|rs\.?|\$)\s*\d{2,4}|"
+            r"only \d+ left in stock|factory direct loot|loot deal|mystery box guaranteed|flash loot|"
+            r"cod (?:not available|disabled|unavailable)|(?:only\s+)?prepaid only|no returns? (?:or )?refunds?)\b",
             re.IGNORECASE,
         ),
     ),
@@ -198,14 +205,32 @@ TEXT_RULES: List[PatternRule] = [
         category="job_scam",
         archetype="job_task_scam",
         severity="high",
-        weight=24,
+        weight=28,
         label="Easy remote-task / daily-pay bait",
         explanation="Paid-to-like videos, review apps, or rate hotels on Telegram/WhatsApp frequently escalate into deposit traps.",
         pattern=re.compile(
-            r"\b(earn\s*(?:₹|rs\.?|\$)\s*\d{1,3},?\d{3}\s*(?:per day|daily|a day|/day)|"
-            r"work from home.*no experience|like (?:youtube )?videos? (?:and|to) earn|"
-            r"rate (?:hotels|products|apps) (?:for|and) earn|google (?:maps )?review job|"
-            r"part[- ]time (?:online )?task|hr recruiter.*telegram|daily commission)\b",
+            r"(?:earn|make|get paid)\s*(?:₹|rs\.?|inr|\$|usd)?\s*\d{1,3}(?:,\d{3})*k?(?:\s*[-–—to]+\s*(?:₹|rs\.?|inr|\$|usd)?\s*\d{1,3}(?:,\d{3})*k?)?\s*(?:per day|daily|a day|/day|everyday)|"
+            r"\b(?:like|liking|subscribe|subscribing|watch|watching|rate|rating|review|reviewing)\s+(?:to\s+)?(?:youtube|instagram|google\s*maps?|hotels?|products?|apps?|videos?|channels?|reels?|posts?)(?:\s+(?:videos?|channels?|reels?|posts?|and|to)\s*(?:earn)?)?|"
+            r"\bgoogle\s*(?:maps?\s*)?review\s+job\b|"
+            r"\bpart[- ]time\s+(?:online\s+)?task\b|"
+            r"\bdaily commission\b",
+            re.IGNORECASE,
+        ),
+    ),
+    PatternRule(
+        rule_id="job-unsolicited-hiring-lure",
+        category="job_scam",
+        archetype="job_task_scam",
+        severity="high",
+        weight=22,
+        label="Unsolicited hiring / no-experience WFH lure",
+        explanation="Legitimate recruiters rarely congratulate strangers on being 'shortlisted' for high-paying, no-experience remote jobs via chat apps.",
+        pattern=re.compile(
+            r"\b(?:profile\s+(?:has been|is|was)\s+(?:shortlisted|selected)|"
+            r"shortlisted\s+for\s+(?:a|an)\s+(?:part[- ]time|online|remote|work[- ]from[- ]home)|"
+            r"no\s+(?:prior\s+)?experience\s+(?:is\s+)?(?:required|needed)|"
+            r"part[- ]time\s+work[- ]from[- ]home\s*(?:job|role|work|opportunity)?|"
+            r"hr\s+(?:manager|recruiter|team|executive)[\s\S]{0,40}(?:whatsapp|telegram))\b",
             re.IGNORECASE,
         ),
     ),
@@ -250,6 +275,22 @@ TEXT_RULES: List[PatternRule] = [
             r"\b(new device sign[- ]?in|unusual login activity|reset link|forward (?:me )?the (?:code|link)|"
             r"accidentally sent you a code|stuck at the airport|lost my wallet|"
             r"send emergency (?:cash|money)|hospital bill urgent|i(?:'m| am) in a meeting.*buy gift cards?)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    PatternRule(
+        rule_id="prize-lottery-lure",
+        category="financial",
+        archetype="phishing_impersonation",
+        severity="high",
+        weight=30,
+        label="Unsolicited prize / lucky-draw lure",
+        explanation="Unexpected lottery, lucky-draw, or prize wins asking to 'claim' via chat or share bank/personal details are common advance-fee and identity-theft scams.",
+        pattern=re.compile(
+            r"\b(?:lucky\s*draw|bumper\s*prize|mega\s*prize|lottery\s*(?:winner|won|prize)|"
+            r"(?:you(?:'ve|\s+have)?|your\s+(?:mobile|phone|number|email|account))\s+(?:has\s+)?(?:won|been\s+selected\s+for)\s+(?:a\s+|an\s+|the\s+)?(?:₹|rs\.?|inr|\$|usd)?\s*\d|"
+            r"claim\s+(?:your\s+)?(?:prize|reward|winnings?|lottery|jackpot)|"
+            r"(?:send|share|provide)\s+(?:your\s+)?(?:[\w\s,]{0,30})?(?:bank\s+details|account\s+number|ifsc|aadhaar|pan\s*card|ssn))\b",
             re.IGNORECASE,
         ),
     ),
@@ -326,6 +367,30 @@ INLINE_URL_PATTERN = re.compile(r"https?://[^\s<>'\"()]+", re.IGNORECASE)
 UPI_PATTERN = re.compile(r"upi://pay\?[^\s<>'\"]+", re.IGNORECASE)
 SUSPICIOUS_TLDS = {"xyz", "top", "zip", "click", "gq", "tk", "ml", "cf", "pw", "icu", "buzz", "support", "rest", "loan", "shop", "live"}
 SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "rb.gy", "cutt.ly", "is.gd", "shorturl.at", "ow.ly"}
+HOST_LURE_TERMS = {
+    "free", "winner", "winners", "win", "winning", "iphone", "macbook",
+    "lucky", "draw", "luckydraw", "gift", "gifts", "giftcard", "giveaway",
+    "refund", "refunds", "reward", "rewards", "cashback", "prize", "prizes",
+    "lottery", "jackpot", "bonus", "claim", "claims", "offer", "offers",
+    "clearance", "discount", "flashsale", "loot", "deal", "deals", "promo",
+    "coupon", "airdrop", "mint", "staking", "wallet", "crypto", "usdt",
+    "btc", "eth", "forex", "trading", "profit", "profits", "roi", "kyc",
+    "otp", "upi", "pin", "cvv", "verify", "verification", "login", "signin",
+    "password", "passcode", "auth", "unlock", "suspended", "blocked", "alert",
+    "urgent", "notice", "billing", "invoice", "payout", "payroll", "salary",
+    "earn", "task", "tasks", "job", "jobs", "hiring", "loan", "loans", "tax",
+    "customs", "parcel", "courier", "delivery", "police", "warrant",
+    "helpdesk", "recovery", "seed", "aadhaar", "aadhar", "pan", "challan",
+    "passport", "electricity", "update", "sim",
+}
+TRUSTED_ROOT_DOMAINS = {
+    "google.com", "google.co.in", "youtube.com", "apple.com", "icloud.com",
+    "microsoft.com", "live.com", "outlook.com", "amazon.com", "amazon.in",
+    "flipkart.com", "paypal.com", "github.com", "netflix.com", "linkedin.com",
+    "npci.org.in", "rbi.org.in", "hdfcbank.com", "icicibank.com", "sbi.co.in",
+    "axisbank.com", "phonepe.com", "paytm.com", "razorpay.com", "stripe.com",
+    "binance.com", "coinbase.com", "metamask.io", "chase.com", "whatsapp.com",
+}
 BRAND_KEYWORDS = ("paypal", "google", "microsoft", "apple", "amazon", "flipkart", "myntra", "chase", "sbi", "hdfc", "icici", "axis", "metamask", "binance", "coinbase", "netflix", "whatsapp")
 
 
@@ -488,20 +553,26 @@ def _fallback_parse_url(raw: str) -> UrlSignal:
     except ValueError:
         risky_port = True
         malformed_port = True
-    path_terms = [
-        t for t in ("login", "signin", "verify", "kyc", "update", "secure", "account", "wallet", "claim", "otp", "password", "auth", "airdrop", "refund", "invoice", "checkout")
+    root_dom = ".".join(parts[-3:]) if len(parts) >= 3 and ".".join(parts[-2:]) in ("co.in", "co.uk", "org.in", "gov.in", "ac.in", "com.au") else (".".join(parts[-2:]) if len(parts) >= 2 else host)
+    is_trusted = (not is_ip) and (root_dom in TRUSTED_ROOT_DOMAINS)
+    host_no_tld = ".".join(parts[:-1]) if len(parts) > 1 else host
+    host_tokens = [tok for tok in re.split(r"[^a-z0-9]+", host_no_tld) if tok]
+    host_lures: List[str] = [] if is_trusted else list(dict.fromkeys(tok for tok in host_tokens if tok in HOST_LURE_TERMS))
+    path_terms = [] if is_trusted else [
+        t for t in ("login", "signin", "verify", "kyc", "update", "secure", "account", "wallet", "claim", "otp", "password", "auth", "airdrop", "refund", "reward", "rewards", "cashback", "prize", "lottery", "bonus", "giveaway", "upi", "invoice", "checkout")
         if t in (parsed.path + "?" + parsed.query).lower()
     ]
     lookalike = None
-    for brand in BRAND_KEYWORDS:
-        if brand in host and not (
-            host == f"{brand}.com"
-            or host.endswith(f".{brand}.com")
-            or host.endswith(f".{brand}.co.in")
-            or host.endswith(f".{brand}.in")
-        ):
-            lookalike = brand
-            break
+    if not is_trusted:
+        for brand in BRAND_KEYWORDS:
+            if brand in host and not (
+                host == f"{brand}.com"
+                or host.endswith(f".{brand}.com")
+                or host.endswith(f".{brand}.co.in")
+                or host.endswith(f".{brand}.in")
+            ):
+                lookalike = brand
+                break
     flags: List[str] = []
     if is_ip:
         flags.append("ip_literal_host")
@@ -517,6 +588,10 @@ def _fallback_parse_url(raw: str) -> UrlSignal:
         flags.append("unencrypted_http")
     if lookalike:
         flags.append(f"lookalike_{lookalike}")
+    if host_lures:
+        flags.append("host_lure_keywords")
+        for term in host_lures[:4]:
+            flags.append(f"host_lure_{term}")
     if sub_count >= 3:
         flags.append("excessive_subdomains")
     if path_terms:
@@ -592,6 +667,12 @@ def _analyze_text(
             matches = [m for m in matches if not re.search(
                 r"\b(?:never|do not|don't)\s+(?:share|send|disclose|give)\b[^.!?;\n]{0,70}$",
                 text[max(0, m.start() - 100):m.start()], re.IGNORECASE
+            )]
+        elif rule.rule_id == "prize-lottery-lure":
+            # Ignore negated protective warnings like "Never share your bank details".
+            matches = [m for m in matches if not re.search(
+                r"\b(?:never|do not|don't)\s+(?:share|send|disclose|give|provide)\b[^.!?;\n]{0,20}$",
+                text[max(0, m.start() - 40):m.start() + 6], re.IGNORECASE
             )]
         if not matches:
             continue
@@ -782,6 +863,40 @@ def _analyze_urls(
                     weight=18,
                 )
             )
+        # Flag refund/reward/cashback/upi/kyc/prize/etc. in ANY non-trusted hostname.
+        host_parts = [p for p in u.host.split(".") if p]
+        u_root = ".".join(host_parts[-3:]) if len(host_parts) >= 3 and ".".join(host_parts[-2:]) in ("co.in", "co.uk", "org.in", "gov.in", "ac.in", "com.au") else (".".join(host_parts[-2:]) if len(host_parts) >= 2 else u.host)
+        if not u.is_ip_literal and u_root not in TRUSTED_ROOT_DOMAINS:
+            host_lures = [f[len("host_lure_"):] for f in u.flags if f.startswith("host_lure_") and f != "host_lure_keywords"]
+            if not host_lures:
+                host_no_tld = ".".join(host_parts[:-1]) if len(host_parts) > 1 else u.host
+                host_lures = list(dict.fromkeys(tok for tok in re.split(r"[^a-z0-9]+", host_no_tld) if tok in HOST_LURE_TERMS))
+            if host_lures:
+                lure_weight = min(62.0, 34.0 + (len(host_lures) - 1) * 14.0)
+                score += lure_weight
+                target_arch: ScamArchetypeKey = (
+                    "investment_crypto"
+                    if any(k in ("airdrop", "wallet") for k in host_lures)
+                    else "phishing_impersonation"
+                )
+                archetype_scores[target_arch] += min(56.0, lure_weight)
+                archetype_signals[target_arch].append(f"Lure domain keywords ({', '.join(host_lures[:4])})")
+                evidence.append(
+                    EvidenceItem(
+                        id=f"{prefix}-host-lure",
+                        category="url",
+                        status="observed",
+                        severity="high" if len(host_lures) >= 2 else "medium",
+                        title="High-risk lure keyword(s) in untrusted domain",
+                        detail=(
+                            f"Untrusted host `{u.host}` contains sensitive payment/reward/verification keyword(s): "
+                            f"{', '.join(host_lures[:4])}. Official services rarely serve refunds or rewards from unrelated domains."
+                        ),
+                        source="URL Signal Inspector",
+                        excerpt=u.defanged,
+                        weight=lure_weight,
+                    )
+                )
         if u.suspicious_path_terms:
             score += 18
             if "checkout" in u.suspicious_path_terms or "shop" in u.host:
@@ -1002,7 +1117,7 @@ def _build_next_steps(
             id="preserve-vault",
             priority="protect",
             title="Seal this report in your PQC Vault or Proof Card",
-            detail="Sign with ML-DSA-65 or encrypt inside AEGIS VAULT to preserve tamper-evident evidence for reporting.",
+            detail="Seal or lock this report inside your Private Vault to preserve tamper-evident evidence.",
         )
     )
     if band in ("critical", "elevated"):
@@ -1011,7 +1126,7 @@ def _build_next_steps(
                 id="report",
                 priority="report",
                 title="Report to the community ledger & cybercrime helpline",
-                detail="Flag the domain/UPI handle in AEGIS Community Lookup and report financial loss immediately (1930 / cybercrime.gov.in in India).",
+                detail="Flag the domain/UPI handle in ScamLens Community Lookup and report financial loss immediately (1930 / cybercrime.gov.in in India).",
             )
         )
     return steps
@@ -1130,7 +1245,7 @@ def analyze_content(request: AnalyzeRequest, max_image_bytes: int) -> AnalyzeRes
         what_is_uncertain.append("Local heuristics cannot inspect live remote page contents or private sender history.")
 
     limitations = [
-        "AEGIS never blindly fetches untrusted URLs from the server, so post-click webpage contents are not scanned.",
+        "ScamLens never blindly fetches untrusted URLs from the server, so post-click webpage contents are not scanned.",
         "Archetype scores and ELA highlight risk indicators — treat them as uncalibrated heuristic decision support, not absolute proof.",
     ]
 

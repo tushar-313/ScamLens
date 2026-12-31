@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "AEGIS TRUST — Anti-Scam Co-Pilot",
+  "name": "ScamLens — Anti-Scam Co-Pilot",
   "version": "0.1.0",
   "description": "Real-time link, message & Top-5 scam risk inspector with evidence and uncertainty bounds.",
   "permissions": ["activeTab", "contextMenus", "storage"],
@@ -8,8 +8,14 @@
   "background": {
     "service_worker": "background.js"
   },
+  "icons": {
+    "128": "icon-128.png"
+  },
   "action": {
-    "default_title": "Inspect with AEGIS TRUST",
+    "default_title": "Inspect with ScamLens",
+    "default_icon": {
+      "128": "icon-128.png"
+    },
     "default_popup": "popup.html"
   }
 }

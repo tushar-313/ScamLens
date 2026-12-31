@@ -1,8 +1,8 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { MoonIcon, SunIcon } from "./components/Icons";
-import ArchitectureView from "./features/architecture/ArchitectureView";
 import LandingPage from "./features/landing/LandingPage";
+import ReportCrimePage from "./features/report/ReportCrimePage";
 import CommunityLookupPanel from "./features/trust/CommunityLookupPanel";
 import TrustAssistant from "./features/trust/TrustAssistant";
 import VaultPanel from "./features/vault/VaultPanel";
@@ -12,7 +12,7 @@ import {
   type TrustStatus,
 } from "./services/trust";
 
-type View = "landing" | "trust" | "community" | "vault" | "architecture";
+type View = "landing" | "trust" | "community" | "vault" | "report";
 type WorkspaceTab = Exclude<View, "landing">;
 type Theme = "light" | "dark";
 
@@ -24,8 +24,8 @@ export interface VaultDraft {
 const NAV_ITEMS: Array<{ id: WorkspaceTab; label: string }> = [
   { id: "trust", label: "Scanner" },
   { id: "community", label: "Community Lookup" },
-  { id: "vault", label: "PQC Vault" },
-  { id: "architecture", label: "Architecture" },
+  { id: "vault", label: "Private Vault" },
+  { id: "report", label: "Report a Crime" },
 ];
 
 type ViewTransitionDoc = Document & {
@@ -128,7 +128,6 @@ export default function App() {
   }
 
   const isLanding = view === "landing";
-  const engineOnline = Boolean(status?.aiEngine.reachable);
 
   return (
     <div className="flex min-h-screen flex-col bg-aegis-bg text-aegis-text">
@@ -143,13 +142,17 @@ export default function App() {
               setView("landing");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className="flex cursor-pointer items-baseline gap-2 rounded-md py-0.5 text-left"
+            className="flex cursor-pointer items-center gap-2.5 rounded-md py-0.5 text-left"
           >
-            <span className="text-[17px] font-bold tracking-tight text-aegis-text">
-              Aegis
-            </span>
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-aegis-muted">
-              Trust
+            <img
+              src="/scamlens-icon.png"
+              alt=""
+              width={34}
+              height={34}
+              className="h-[34px] w-[34px] rounded-lg border border-aegis-border/70 object-cover"
+            />
+            <span className="text-[24px] font-bold leading-none tracking-[-0.02em] text-aegis-text">
+              ScamLens
             </span>
           </button>
 
@@ -180,19 +183,6 @@ export default function App() {
           )}
 
           <div className="flex items-center gap-3">
-            {!isLanding && (
-              <div className="hidden items-center gap-2 sm:flex">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    engineOnline ? "bg-emerald-500" : "bg-amber-500"
-                  }`}
-                />
-                <span className="text-xs text-aegis-muted">
-                  {engineOnline ? "Engine online" : "Engine offline"}
-                </span>
-              </div>
-            )}
-
             <button
               type="button"
               onClick={toggleTheme}
@@ -246,10 +236,11 @@ export default function App() {
                 draft={vaultDraft}
                 proofSource={proofSource}
                 onClearDraft={() => setVaultDraft(null)}
-                status={status}
               />
             )}
-            {view === "architecture" && <ArchitectureView />}
+            {view === "report" && (
+              <ReportCrimePage onSaveToVault={handleSealToVault} />
+            )}
           </div>
         )}
       </main>
@@ -271,18 +262,22 @@ export default function App() {
                   setView("landing");
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="flex cursor-pointer items-baseline gap-2 text-left"
+                className="flex cursor-pointer items-center gap-2.5 text-left"
               >
+                <img
+                  src="/scamlens-icon.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                  className="h-7 w-7 rounded-md object-cover"
+                />
                 <span className="text-base font-bold tracking-tight text-[#f4f4f5]">
-                  Aegis
-                </span>
-                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-[#e8c15a]">
-                  Trust
+                  ScamLens
                 </span>
               </button>
               <p className="max-w-sm text-sm leading-relaxed text-[#b4b4be]">
-                Explainable scam, URL, QR, and media inspection backed by
-                client-side post-quantum cryptography.
+                Plain-English scam, link, QR, and photo checks with private,
+                tamper-proof saved reports.
               </p>
             </div>
 
@@ -338,7 +333,7 @@ export default function App() {
             className="mt-10 flex flex-col justify-between gap-3 border-t pt-6 text-xs text-[#8a8a96] sm:flex-row sm:items-center"
             style={{ borderColor: "var(--aegis-footer-border)" }}
           >
-            <span>© 2026 Aegis Trust. All rights reserved.</span>
+            <span>© 2026 ScamLens. All rights reserved.</span>
             <span>
               Advisory risk signals only — verify high-stakes requests
               independently.

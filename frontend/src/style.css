@@ -4,25 +4,25 @@
 
 :root,
 [data-theme="light"] {
-  --aegis-bg: #ffffff;
+  --aegis-bg: #faf8ff;
   --aegis-panel: #ffffff;
-  --aegis-panel-2: #f4f4f6;
-  --aegis-well: #f8f8fa;
-  --aegis-border: #e4e4e7;
-  --aegis-border-strong: #d4d4d8;
+  --aegis-panel-2: #f3efff;
+  --aegis-well: #fcfbff;
+  --aegis-border: #e8e2f6;
+  --aegis-border-strong: #d8cff0;
   --aegis-gold: #9a6c06;
   --aegis-gold-accent: #e8c15a;
   --aegis-gold-accent-hover: #ddb347;
   --aegis-gold-accent-border: #cfa43a;
   --aegis-gold-soft: #7d5700;
-  --aegis-gold-tint: rgba(232, 193, 90, 0.16);
+  --aegis-gold-tint: rgba(232, 193, 90, 0.2);
   --aegis-text: #09090b;
   --aegis-secondary: #3f3f46;
-  --aegis-muted: #62626d;
-  --aegis-placeholder: #767681;
-  --aegis-header-bg: rgba(255, 255, 255, 0.94);
-  --aegis-scroll-track: #f4f4f6;
-  --aegis-scroll-thumb: #c8c8d0;
+  --aegis-muted: #5f5b6d;
+  --aegis-placeholder: #767185;
+  --aegis-header-bg: rgba(250, 248, 255, 0.94);
+  --aegis-scroll-track: #faf8ff;
+  --aegis-scroll-thumb: #d2c8eb;
   --aegis-footer-bg: #0c0c0f;
   --aegis-footer-border: #222228;
   --aegis-footer-text: #f4f4f5;

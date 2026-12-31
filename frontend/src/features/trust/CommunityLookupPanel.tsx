@@ -11,6 +11,7 @@ import {
   type CommunitySummary,
   type ScamArchetypeKey,
 } from "../../services/trust";
+import ScamTrendsSection from "./ScamTrendsSection";
 
 const ARCHETYPE_OPTIONS: ScamArchetypeKey[] = [
   "phishing_impersonation",
@@ -93,13 +94,8 @@ export default function CommunityLookupPanel() {
             Community trust lookup
           </h1>
           <p className="text-sm leading-relaxed text-aegis-secondary">
-            Check or report domains, links, and UPI handles using normalized{" "}
-            <code className="rounded bg-aegis-panel-2 px-1.5 py-0.5 font-mono text-xs text-aegis-gold-soft">
-              SHA3-256
-            </code>{" "}
-            hashes. Reports are anonymous, unverified, and stored in memory
-            until restart. Indicator labels and report notes are public; do not
-            submit private information.
+            Check or report suspicious websites, links, and UPI IDs. Reports are
+            anonymous and unverified — do not submit private information.
           </p>
         </div>
 
@@ -182,9 +178,6 @@ export default function CommunityLookupPanel() {
                     {lookupResult.record.reportCount} report(s) ·{" "}
                     {lookupResult.record.verifiedCount} verified
                   </p>
-                  <p className="truncate font-mono text-[11px] text-aegis-muted">
-                    SHA3-256: {lookupResult.sha3Hash}
-                  </p>
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -199,9 +192,6 @@ export default function CommunityLookupPanel() {
                     </code>
                     . Absence of reports does not confirm safety — inspect it in
                     the Scanner.
-                  </p>
-                  <p className="truncate font-mono text-[11px] text-aegis-muted">
-                    SHA3-256: {lookupResult.sha3Hash}
                   </p>
                 </div>
               )}
@@ -341,6 +331,8 @@ export default function CommunityLookupPanel() {
           )}
         </section>
       )}
+
+      <ScamTrendsSection />
     </div>
   );
 }

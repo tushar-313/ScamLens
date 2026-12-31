@@ -143,7 +143,7 @@ test("scan briefing exports a locally verifiable proof", async ({ page }) => {
   await page.getByRole("button", { name: "Run inspection" }).click();
   await page.getByRole("button", { name: "Sign proof", exact: true }).click();
   await expect(
-    page.getByText("SHA3-256 digest and ML-DSA-65 signature verified offline."),
+    page.getByText("Report seal verified offline — nothing was modified."),
   ).toBeVisible();
   const proof = JSON.parse(
     await page.getByLabel("Proof envelope").inputValue(),
@@ -151,6 +151,6 @@ test("scan briefing exports a locally verifiable proof", async ({ page }) => {
   expect(proof.payload.risk_score).toBe(0);
   await page.getByRole("button", { name: "Verify offline" }).click();
   await expect(
-    page.getByText("SHA3-256 digest and ML-DSA-65 signature verified offline."),
+    page.getByText("Report seal verified offline — nothing was modified."),
   ).toBeVisible();
 });
