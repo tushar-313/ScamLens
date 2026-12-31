@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import io
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -12,6 +13,9 @@ from app.main import app
 
 class AnalyzeEngineTests(unittest.TestCase):
     def setUp(self) -> None:
+        self.provider_env = patch.dict("os.environ", {"GROQ_API_KEY": "", "GEMINI_API_KEY": "", "OPENAI_API_KEY": ""})
+        self.provider_env.start()
+        self.addCleanup(self.provider_env.stop)
         self.client = TestClient(app)
 
     def test_health_reports_forensics(self) -> None:
@@ -95,7 +99,7 @@ class AnalyzeEngineTests(unittest.TestCase):
         cfg = EngineConfig(
             gemini_api_key="test-key",
             openai_api_key=None,
-            llm_model="gemini-2.0-flash",
+            llm_model=None,
             llm_timeout_seconds=5.0,
             max_image_bytes=5 * 1024 * 1024,
         )
@@ -140,6 +144,86 @@ class AnalyzeEngineTests(unittest.TestCase):
         with patch("app.llm_enricher._call_provider", new=AsyncMock(return_value=json.dumps({"risk_score": 0, "signals": []}))):
             attack_out = asyncio.run(enrich_with_llm(attack, attack_base, cfg))
         self.assertGreaterEqual(attack_out.risk_score, floor)
+
+    def test_gpt_oss_primary_gemini_fallback_and_local_last(self) -> None:
+        import asyncio
+        import json
+        from unittest.mock import AsyncMock, patch
+        from app.config import EngineConfig
+        from app.detectors import analyze_content
+        from app.llm_enricher import enrich_with_llm
+        from app.schemas import AnalyzeRequest
+
+        cfg = EngineConfig(
+            gemini_api_key="gemini-test",
+            openai_api_key=None,
+            llm_model=None,
+            llm_timeout_seconds=5.0,
+            max_image_bytes=5 * 1024 * 1024,
+            groq_api_key="groq-test",
+        )
+        self.assertEqual(cfg.llm_provider, "groq")
+        request = AnalyzeRequest(text="Can you send me your card photo?")
+        reply = json.dumps({"risk_score": 55, "signals": [], "plain_language_explanation": "Check the sender."})
+
+        async def primary_fails(provider, model, prompt, config):
+            if provider == "groq":
+                raise RuntimeError("primary unavailable")
+            return reply
+
+        with patch("app.llm_enricher._call_provider", new=AsyncMock(side_effect=primary_fails)) as call:
+            result = asyncio.run(enrich_with_llm(request, analyze_content(request, max_image_bytes=cfg.max_image_bytes), cfg))
+        self.assertEqual([args.args[0] for args in call.call_args_list], ["groq", "gemini"])
+        self.assertTrue(result.llm.used)
+        self.assertEqual(result.llm.provider, "gemini")
+
+        async def invalid_primary(provider, model, prompt, config):
+            return "{}" if provider == "groq" else reply
+
+        with patch("app.llm_enricher._call_provider", new=AsyncMock(side_effect=invalid_primary)) as call:
+            result = asyncio.run(enrich_with_llm(request, analyze_content(request, max_image_bytes=cfg.max_image_bytes), cfg))
+        self.assertEqual([args.args[0] for args in call.call_args_list], ["groq", "gemini"])
+        self.assertEqual(result.llm.provider, "gemini")
+
+        with patch("app.llm_enricher._call_provider", new=AsyncMock(return_value="{}")) as call:
+            result = asyncio.run(enrich_with_llm(request, analyze_content(request, max_image_bytes=cfg.max_image_bytes), cfg))
+        self.assertEqual(call.await_count, 2)
+        self.assertFalse(result.llm.used)
+        self.assertEqual(result.llm.provider, "groq")
+
+    def test_gpt_oss_request_uses_groq_chat_api(self) -> None:
+        import asyncio
+        import json
+        from unittest.mock import patch
+        import httpx
+        from app.config import EngineConfig
+        from app.llm_enricher import _call_provider
+
+        cfg = EngineConfig(
+            gemini_api_key=None,
+            openai_api_key=None,
+            llm_model=None,
+            llm_timeout_seconds=5.0,
+            max_image_bytes=5 * 1024 * 1024,
+            groq_api_key="test-groq-key",
+        )
+        requests = []
+
+        def respond(request):
+            requests.append(request)
+            return httpx.Response(200, json={"choices": [{"message": {"content": '{"risk_score":0,"signals":[]}'}}]})
+
+        real_client = httpx.AsyncClient
+        transport = httpx.MockTransport(respond)
+        with patch("app.llm_enricher.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=transport, **kwargs)):
+            result = asyncio.run(_call_provider("groq", cfg.groq_model, "Test message", cfg))
+
+        self.assertEqual(json.loads(result)["risk_score"], 0)
+        self.assertEqual(str(requests[0].url), "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(requests[0].headers["authorization"], "Bearer test-groq-key")
+        body = json.loads(requests[0].content)
+        self.assertEqual(body["model"], "openai/gpt-oss-120b")
+        self.assertEqual(body["response_format"], {"type": "json_object"})
 
     def test_benign_message_and_uncalibrated_disclosure(self) -> None:
         data = self.client.post("/analyze", json={"text": "Hello, lunch at noon tomorrow?"}).json()

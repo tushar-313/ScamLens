@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from typing import Dict, List, Optional, Tuple
@@ -65,6 +66,18 @@ def _extract_json(text: str) -> Optional[dict]:
             except json.JSONDecodeError:
                 return None
     return None
+
+
+def _valid_semantic_result(parsed: Optional[dict]) -> bool:
+    if not isinstance(parsed, dict):
+        return False
+    score = parsed.get("risk_score")
+    return (
+        isinstance(score, (int, float))
+        and not isinstance(score, bool)
+        and 0 <= score <= 100
+        and isinstance(parsed.get("signals"), list)
+    )
 
 
 def _risk_band(score: int) -> RiskBand:
@@ -268,6 +281,22 @@ async def _call_provider(
     config: EngineConfig,
 ) -> str:
     async with httpx.AsyncClient(timeout=config.llm_timeout_seconds) as client:
+        if provider == "groq" and config.groq_api_key:
+            resp = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {config.groq_api_key}"},
+                json={
+                    "model": model,
+                    "temperature": 0.1,
+                    "response_format": {"type": "json_object"},
+                    "messages": [
+                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                },
+            )
+            resp.raise_for_status()
+            return resp.json()["choices"][0]["message"]["content"]
         if provider == "gemini" and config.gemini_api_key:
             resp = await client.post(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -321,7 +350,6 @@ async def enrich_with_llm(
     if not (request.text and request.text.strip()) and not (request.url and request.url.strip()):
         return baseline
 
-    model = config.llm_model or ("gemini-2.0-flash" if provider == "gemini" else "gpt-4o-mini")
     raw_text_part = (request.text or "").strip()
     url_list = [u.defanged for u in baseline.url_signals[:5]]
     content_block = raw_text_part[:4000] if raw_text_part else "\n".join(url_list)
@@ -336,21 +364,30 @@ async def enrich_with_llm(
         "Return JSON only."
     )
 
+    providers = []
+    if config.groq_api_key:
+        providers.append(("groq", config.groq_model))
+    if config.gemini_api_key:
+        providers.append(("gemini", config.gemini_model))
+    if config.openai_api_key:
+        providers.append(("openai", config.llm_model or "gpt-4o-mini"))
+
     try:
-        raw_text = await _call_provider(provider, model, user_prompt, config)
-        parsed = _extract_json(raw_text)
-        if not parsed:
-            baseline.llm = LlmMeta(
-                used=False,
-                provider=provider,
-                note="LLM response was unreadable; kept deterministic briefing.",
-            )
-            return baseline
-        return _apply_semantic_result(request, baseline, parsed, provider, model)
-    except Exception:
-        baseline.llm = LlmMeta(
-            used=False,
-            provider=provider,
-            note="Optional LLM semantic pass unavailable; returned deterministic briefing.",
-        )
-        return baseline
+        async with asyncio.timeout(24):
+            for candidate, model in providers:
+                try:
+                    parsed = _extract_json(await _call_provider(candidate, model, user_prompt, config))
+                    if _valid_semantic_result(parsed):
+                        return _apply_semantic_result(request, baseline, parsed, candidate, model)
+                except Exception:
+                    # Provider errors may contain credentials or user content; never expose them.
+                    pass
+    except TimeoutError:
+        pass
+
+    baseline.llm = LlmMeta(
+        used=False,
+        provider=provider,
+        note="LLM providers unavailable or returned invalid data; kept deterministic briefing.",
+    )
+    return baseline

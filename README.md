@@ -147,7 +147,7 @@ flowchart LR
         LIM["RequestLimitMiddleware\nasyncio.Semaphore(2)\nThread-Pool Execution"]
         DET["Top-5 Scam Detectors\nUPI & Unicode Inspector\nUncertainty Calibrator"]
         ELA["Pillow + NumPy\nEXIF & ELA Heatmap"]
-        LLM["Optional LLM Enricher\nGemini / OpenAI"]
+        LLM["Optional LLM Enricher\nGPT-OSS / Gemini / OpenAI"]
     end
 
     subgraph External["Optional External Services"]
@@ -202,7 +202,7 @@ sequenceDiagram
         AI->>AI: Re-save JPEG Q90, compute ELA residuals & PNG heatmap
     end
     AI->>AI: Compute calibrated [confidence_low, confidence_high]
-    opt GEMINI_API_KEY or OPENAI_API_KEY set
+    opt GROQ_API_KEY or GEMINI_API_KEY or OPENAI_API_KEY set
         AI->>AI: Refine plain-language summary (strict JSON, timeout)
     end
     AI-->>GW: Structured Trust Briefing
@@ -524,7 +524,7 @@ ScamLens/
 │   │   ├── request_limits.py             # Request body size guard middleware
 │   │   ├── detectors.py                  # Top-5 rules, UPI parser, Unicode/jailbreak checks, calibration
 │   │   ├── forensics.py                  # EXIF/text extraction & JPEG Error Level Analysis
-│   │   ├── llm_enricher.py               # Optional Gemini / OpenAI summary refinement
+│   │   ├── llm_enricher.py               # Optional GPT-OSS / Gemini / OpenAI summary refinement
 │   │   ├── schemas.py                    # Pydantic request/response contracts
 │   │   ├── samples.py                    # Minimal optional examples
 │   │   └── config.py                     # Optional LLM env configuration
@@ -562,7 +562,7 @@ ScamLens/
 ### Prerequisites
 
 - **Node.js** `20.19+` or `22.12+` and **npm**
-- **Python** `3.9+`
+- **Python** `3.11+`
 - **PostgreSQL** `16+` *(optional — only needed for persistent accounts and server-stored PQC Vault records)*
 
 ### 1. Install Dependencies
@@ -601,12 +601,10 @@ npm run dev:backend
 
 ### 4. Optional: Enable LLM Explanation Enrichment
 
-Set either key before launching the AI engine (falls back cleanly to the deterministic local engine if unset or unreachable):
+Set a Groq key for GPT-OSS in `ai-engine/.env` or the engine process environment. The local `.env` file is ignored by Git, and process environment values take precedence. If a Gemini key is also set, Gemini is tried when GPT-OSS fails or returns invalid JSON. The existing OpenAI integration is tried last when configured. The deterministic local engine still responds if every provider fails.
 
 ```bash
-GEMINI_API_KEY=your_key .venv/bin/python -m uvicorn app.main:app --reload --port 8000
-# or
-OPENAI_API_KEY=your_key .venv/bin/python -m uvicorn app.main:app --reload --port 8000
+GROQ_API_KEY=your_groq_key GEMINI_API_KEY=your_gemini_key .venv/bin/python -m uvicorn app.main:app --reload --port 8000
 ```
 
 ---
@@ -644,9 +642,12 @@ OPENAI_API_KEY=your_key .venv/bin/python -m uvicorn app.main:app --reload --port
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | *(unset)* | Optional Google Gemini API key for explanation enrichment. |
-| `OPENAI_API_KEY` | *(unset)* | Optional OpenAI API key for explanation enrichment. |
-| `LLM_MODEL` | `gemini-2.0-flash` / `gpt-4o-mini` | Optional model override. |
+| `GROQ_API_KEY` | *(unset)* | Groq API key for primary GPT-OSS analysis. |
+| `GPT_OSS_MODEL` | `openai/gpt-oss-120b` | Primary Groq model. |
+| `GEMINI_API_KEY` | *(unset)* | Google Gemini key for fallback analysis. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini fallback model. |
+| `OPENAI_API_KEY` | *(unset)* | Optional legacy third provider. |
+| `LLM_MODEL` | `gpt-4o-mini` | Model override for the legacy OpenAI provider. |
 | `LLM_TIMEOUT_SECONDS` | `8` | Request timeout (`2–20` seconds). |
 
 ---

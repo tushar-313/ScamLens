@@ -98,7 +98,7 @@ export async function callAnalyzeEngine(
   result: Record<string, unknown>;
 }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12_000);
+  const timer = setTimeout(() => controller.abort(), 28_000);
   try {
     const response = await fetchImpl(
       `${engineUrl.replace(/\/$/, "")}/analyze`,

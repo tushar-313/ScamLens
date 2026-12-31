@@ -43,7 +43,10 @@ without a trailing slash. AI_ENGINE_URL stays http://127.0.0.1:8000.
 TRUST_PROXY_HOPS=1 is correct only for the supplied single nginx proxy.
 Keep ENABLE_RDAP_LOOKUP=false for predictable demos. Redirecting RDAP responses are
 intentionally refused; enabled lookups may report unavailable instead of an age.
-Keep provider keys empty. Live provider quality and availability are NOT VERIFIED.
+For GPT-OSS analysis, set GROQ_API_KEY in /etc/aegis/engine.env. Add
+GEMINI_API_KEY there only if Gemini fallback is wanted. The ignored local
+ai-engine/.env is not transferred to the VPS. Keep provider keys out of Git,
+frontend variables, logs, and the public service environment template.
 
   sudo install -m 644 /opt/aegis/deploy/aegis-engine.service /etc/systemd/system/
   sudo install -m 644 /opt/aegis/deploy/aegis-gateway.service /etc/systemd/system/

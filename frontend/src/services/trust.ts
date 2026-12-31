@@ -246,7 +246,7 @@ async function timedFetch(
   options: RequestInit = {},
 ): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
+  const timer = setTimeout(() => controller.abort(), 32_000);
   try {
     const response = await fetch(url, {
       ...options,

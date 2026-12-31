@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "http://127.0.0.1:4176"
 API = "http://127.0.0.1:4316"
 ENGINE = "http://127.0.0.1:8316"
-env = {**os.environ, "GEMINI_API_KEY": "", "OPENAI_API_KEY": "", "DATABASE_URL": "", "HOST": "127.0.0.1", "PORT": "4316", "AI_ENGINE_URL": ENGINE, "FRONTEND_ORIGIN": ORIGIN, "ENABLE_RDAP_LOOKUP": "false", "NODE_ENV": "test"}
+env = {**os.environ, "GROQ_API_KEY": "", "GEMINI_API_KEY": "", "OPENAI_API_KEY": "", "DATABASE_URL": "", "HOST": "127.0.0.1", "PORT": "4316", "AI_ENGINE_URL": ENGINE, "FRONTEND_ORIGIN": ORIGIN, "ENABLE_RDAP_LOOKUP": "false", "NODE_ENV": "test"}
 processes = []
 
 
@@ -80,7 +80,8 @@ try:
     response, ms = scan({"text": "Share your OTP now"})
     assert response.json()["gateway"]["engineStatus"] == "ok"
     report["recovery"] = {"status": "PASS", "ms": ms}
-    (ROOT / "qa/live-results.json").write_text(json.dumps(report, indent=2) + "\n")
+    report_path = Path(os.getenv("QA_LIVE_RESULTS_PATH", ROOT / "qa/live-results.json"))
+    report_path.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
 finally:
     for process in reversed(processes):

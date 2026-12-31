@@ -36,7 +36,7 @@ export default defineConfig({
     {
       command: `${process.env.AEGIS_TEST_PYTHON ?? ".venv/bin/python"} -m uvicorn app.main:app --host 127.0.0.1 --port 8312 --no-access-log`,
       cwd: "../ai-engine",
-      env: { OPENAI_API_KEY: "", GEMINI_API_KEY: "" },
+      env: { GROQ_API_KEY: "", OPENAI_API_KEY: "", GEMINI_API_KEY: "" },
       url: "http://127.0.0.1:8312/health",
       reuseExistingServer: false,
     },
